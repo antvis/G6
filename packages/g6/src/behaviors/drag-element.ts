@@ -187,6 +187,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @internal
    */
   public update(options: Partial<DragElementOptions>): void {
+    this.finishDrag(false);
     this.unbindEvents();
     super.update(options);
     this.bindEvents();
@@ -209,6 +210,8 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
       graph.on(`${type}:${CommonEvent.POINTER_ENTER}`, this.setCursor);
       graph.on(`${type}:${CommonEvent.POINTER_LEAVE}`, this.setCursor);
     });
+
+    graph.on(CommonEvent.DRAG_END, this.onAnyDragEnd);
 
     if (['link'].includes(this.options.dropEffect)) {
       graph.on(ComboEvent.DROP, this.onDrop);
@@ -254,6 +257,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @internal
    */
   protected onDragStart(event: IElementDragEvent) {
+    this.finishDrag(false);
     this.enable = this.validate(event);
     if (!this.enable) return;
 
@@ -296,22 +300,36 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @internal
    */
   protected onDragEnd() {
-    if (!this.enable) return; // It can be called multiple times
+    this.finishDrag(true);
+  }
+
+  // A drag may end on the canvas or another element type.
+  private onAnyDragEnd = () => {
+    if (this.isDragging) this.onDragEnd();
+  };
+
+  private finishDrag(commit: boolean) {
+    if (!this.isDragging) return;
+    const target = this.target;
     this.enable = false;
-    if (this.options.shadow) {
-      if (!this.shadow) return;
-      this.shadow.style.visibility = 'hidden';
-      const { x = 0, y = 0 } = this.shadow.attributes;
-      const [dx, dy] = subtract([+x, +y], this.shadowOrigin);
-      this.moveElement(this.target, [dx, dy]);
-    }
-    this.showEdges();
-    this.options.onFinish?.(this.target);
-    const { batch, canvas } = this.context;
-    batch!.endBatch();
-    canvas.setCursor(this.options!.cursor?.grab || 'grab');
     this.isDragging = false;
     this.target = [];
+    if (this.options.shadow && this.shadow) {
+      this.shadow.style.visibility = 'hidden';
+      if (commit) {
+        const { x = 0, y = 0 } = this.shadow.attributes;
+        const [dx, dy] = subtract([+x, +y], this.shadowOrigin);
+        this.moveElement(target, [dx, dy]);
+      }
+    }
+    this.showEdges();
+    const { batch, canvas } = this.context;
+    try {
+      if (commit) this.options.onFinish?.(target);
+    } finally {
+      batch!.endBatch();
+      canvas.setCursor(this.options!.cursor?.grab || 'grab');
+    }
   }
 
   /**
@@ -481,10 +499,12 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
     });
 
     graph.off(`combo:${CommonEvent.DROP}`, this.onDrop);
+    graph.off(CommonEvent.DRAG_END, this.onAnyDragEnd);
     graph.off(`canvas:${CommonEvent.DROP}`, this.onDrop);
   }
 
   public destroy() {
+    this.finishDrag(false);
     this.unbindEvents();
     this.shadow?.destroy();
     super.destroy();
