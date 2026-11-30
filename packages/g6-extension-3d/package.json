@@ -38,7 +38,7 @@
     "@antv/g-plugin-device-renderer": "^2.2.22",
     "@antv/g-plugin-dragndrop": "^2.0.35",
     "@antv/g-webgl": "^2.0.47",
-    "@antv/layout": "1.2.14-beta.8",
+    "@antv/layout": "^2.1.0",
     "@antv/util": "^3.3.10"
   },
   "devDependencies": {
