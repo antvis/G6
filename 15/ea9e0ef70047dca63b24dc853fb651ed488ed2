@@ -1,0 +1,16 @@
+packages/g6-extension-3d/package.json
+  h_15c7359be8727b 41
+packages/g6/package.json
+  h_15c7359be8727b 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "15ea9e0ef70047dca63b24dc853fb651ed488ed2",
+  "prompts": {},
+  "humans": {
+    "h_15c7359be8727b": {
+      "author": "逍为 <xiaowei.wzw@antgroup.com>"
+    }
+  }
+}
