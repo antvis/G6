@@ -122,6 +122,8 @@ export function layoutAdapter(
         const id = idOf(datum);
 
         return {
+          // Force callbacks receive layout nodes, so preserve the G6 datum fields.
+          ...datum,
           id,
           ...(isNumber(style?.x) ? { x: style.x } : {}),
           ...(isNumber(style?.y) ? { y: style.y } : {}),
@@ -131,7 +133,7 @@ export function layoutAdapter(
         };
       };
 
-      const defaultEdge = (datum: EdgeData) => ({ id: idOf(datum), source: datum.source, target: datum.target });
+      const defaultEdge = (datum: EdgeData) => ({ ...datum, id: idOf(datum) });
 
       options.node = defaultNode;
       options.edge = defaultEdge;
