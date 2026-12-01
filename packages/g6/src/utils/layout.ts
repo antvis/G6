@@ -301,9 +301,9 @@ export function legacyLayoutAdapter(
           },
         };
         // 一些布局会从 data 中读取位置信息
-        if (style?.x) Object.assign(result.data, { x: style.x });
-        if (style?.y) Object.assign(result.data, { y: style.y });
-        if (style?.z) Object.assign(result.data, { z: style.z });
+        if (isNumber(style?.x)) Object.assign(result.data, { x: style.x });
+        if (isNumber(style?.y)) Object.assign(result.data, { y: style.y });
+        if (isNumber(style?.z)) Object.assign(result.data, { z: style.z });
 
         return result;
       });
