@@ -1,0 +1,1 @@
+import{t as e}from"./client.DvAvpdz2.js";export default e();
