@@ -175,6 +175,46 @@ describe('palette', () => {
     });
   });
 
+  it('assignColorByPalette continuous with edges without id', () => {
+    register('palette', 'custom-blues', (value) => `rgb(0, 0, ${(value * 255).toFixed(0)})`);
+
+    const edges = [
+      { source: 'a', target: 'b', data: { w: 1 } },
+      { source: 'b', target: 'c', data: { w: 3 } },
+    ];
+
+    expect(
+      assignColorByPalette(edges, {
+        type: 'value',
+        color: 'custom-blues',
+        field: 'w',
+      }),
+    ).toEqual({
+      'a-b': 'rgb(0, 0, 0)',
+      'b-c': 'rgb(0, 0, 255)',
+    });
+  });
+
+  it('assignColorByPalette continuous with equal values', () => {
+    register('palette', 'custom-blues', (value) => `rgb(0, 0, ${(value * 255).toFixed(0)})`);
+
+    const data = [
+      { id: 'node-1', data: { value: 5 } },
+      { id: 'node-2', data: { value: 5 } },
+    ];
+
+    const result = assignColorByPalette(data, {
+      type: 'value',
+      color: 'custom-blues',
+      field: 'value',
+    });
+
+    expect(result).toEqual({
+      'node-1': 'rgb(0, 0, 0)',
+      'node-2': 'rgb(0, 0, 0)',
+    });
+  });
+
   it('getPaletteColors', () => {
     expect(getPaletteColors('spectral')![0]).toBe('rgb(158, 1, 66)');
     expect(getPaletteColors(['#f00', '#0f0', '#00f'])).toEqual(['#f00', '#0f0', '#00f']);
