@@ -248,6 +248,10 @@ export abstract class BaseNode<S extends BaseNodeStyleProps = BaseNodeStyleProps
     );
     const keyBounds = this.getShape('key').getLocalBounds();
 
+    const { transform } = labelStyle as { transform?: unknown };
+    if (!transform || (Array.isArray(transform) && !transform.length))
+      delete (labelStyle as { transform?: unknown }).transform;
+
     return Object.assign(
       getTextStyleByPlacement(keyBounds, placement, offsetX, offsetY),
       { wordWrapWidth: getWordWrapWidthByBox(keyBounds, maxWidth) },
