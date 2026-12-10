@@ -1,5 +1,6 @@
 import type { BaseStyleProps, CircleStyleProps, DisplayObject, DisplayObjectConfig, Group } from '@antv/g';
 import { Circle as GCircle } from '@antv/g';
+import { isEmpty } from '@antv/util';
 import type { CategoricalPalette } from '../../palettes/types';
 import type { RuntimeContext } from '../../runtime/types';
 import type { NodeData } from '../../spec';
@@ -247,6 +248,9 @@ export abstract class BaseNode<S extends BaseNodeStyleProps = BaseNodeStyleProps
       'label',
     );
     const keyBounds = this.getShape('key').getLocalBounds();
+
+    const { transform } = labelStyle as { transform?: unknown };
+    if (isEmpty(transform)) delete (labelStyle as { transform?: unknown }).transform;
 
     return Object.assign(
       getTextStyleByPlacement(keyBounds, placement, offsetX, offsetY),
