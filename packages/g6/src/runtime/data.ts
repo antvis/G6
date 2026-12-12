@@ -132,11 +132,20 @@ export class DataController {
   }
 
   public getNodeData(ids?: ID[]) {
+    // 单个 id 直接查找，不遍历所有节点：removeNodeData 等逐个 id 调用，遍历会使删除 k 个节点的开销为 O(n·k)
+    // look a single id up directly: removeNodeData and others call this once per id, and a scan makes removing k nodes O(n·k)
+    // 多个 id 仍按模型顺序遍历，用 Set 判断是否包含
+    // several ids still scan in model order, with a Set for membership
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasNode(id) && !this.isCombo(id) ? [toG6Data(this.model.getNode(id)) as NodeData] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllNodes().reduce((acc, node) => {
       const data = toG6Data(node);
       if (this.isCombo(idOf(data))) return acc;
-      if (ids === undefined) acc.push(data);
-      else ids.includes(idOf(data)) && acc.push(data);
+      if (idSet === undefined) acc.push(data);
+      else idSet.has(idOf(data)) && acc.push(data);
       return acc;
     }, [] as NodeData[]);
   }
@@ -146,21 +155,31 @@ export class DataController {
   }
 
   public getEdgeData(ids?: ID[]) {
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasEdge(id) ? [toG6Data(this.model.getEdge(id))] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllEdges().reduce((acc, edge) => {
       const data = toG6Data(edge);
-      if (ids === undefined) acc.push(data);
-      else ids.includes(idOf(data)) && acc.push(data);
+      if (idSet === undefined) acc.push(data);
+      else idSet.has(idOf(data)) && acc.push(data);
       return acc;
     }, [] as EdgeData[]);
   }
 
   public getComboData(ids?: ID[]) {
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasNode(id) && this.isCombo(id) ? [toG6Data(this.model.getNode(id)) as ComboData] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllNodes().reduce((acc, combo) => {
       const data = toG6Data(combo);
       if (!this.isCombo(idOf(data))) return acc;
 
-      if (ids === undefined) acc.push(data as ComboData);
-      else ids.includes(idOf(data)) && acc.push(data as ComboData);
+      if (idSet === undefined) acc.push(data as ComboData);
+      else idSet.has(idOf(data)) && acc.push(data as ComboData);
       return acc;
     }, [] as ComboData[]);
   }
@@ -254,9 +273,14 @@ export class DataController {
    * @returns <zh/> 节点和 combo 的数据 | <en/> node and combo data
    */
   public getNodeLikeData(ids?: ID[]) {
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasNode(id) ? [toG6Data(this.model.getNode(id))] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllNodes().reduce((acc, node) => {
       const data = toG6Data(node);
-      if (ids) ids.includes(idOf(data)) && acc.push(data);
+      if (idSet) idSet.has(idOf(data)) && acc.push(data);
       else acc.push(data);
       return acc;
     }, [] as NodeLikeData[]);

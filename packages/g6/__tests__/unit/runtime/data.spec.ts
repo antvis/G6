@@ -1,4 +1,6 @@
+import type { ID } from '@/src';
 import { treeToGraphData } from '@/src';
+import { ChangeType } from '@/src/constants';
 import { DataController } from '@/src/runtime/data';
 import { reduceDataChanges } from '@/src/utils/change';
 import { idOf } from '@/src/utils/id';
@@ -813,5 +815,86 @@ describe('DataController', () => {
     expect(() => {
       controller.getElementType('undefined');
     }).toThrow();
+  });
+});
+
+describe('DataController lookup by id', () => {
+  const graphData = () => ({
+    nodes: [
+      { id: 'node-1', data: {} },
+      { id: 'node-2', data: {}, combo: 'combo-1' },
+      { id: 'node-3', data: {} },
+      { id: 'node-4', data: {} },
+    ],
+    edges: [
+      { id: 'edge-1', source: 'node-1', target: 'node-2', data: {} },
+      { id: 'edge-2', source: 'node-2', target: 'node-3', data: {} },
+      { source: 'node-3', target: 'node-4', data: {} },
+    ],
+    combos: [{ id: 'combo-1', data: {} }],
+  });
+
+  it('getXxxData(ids) returns what a filter over all data returns, in model order', () => {
+    const controller = new DataController();
+    controller.addData(graphData());
+
+    const idLists = [
+      [],
+      ['node-1'],
+      ['node-3', 'node-1'],
+      ['node-1', 'node-1'],
+      ['combo-1'],
+      ['edge-1'],
+      ['node-3-node-4'],
+      ['missing'],
+      ['node-4', 'missing', 'combo-1', 'edge-2', 'node-2'],
+    ];
+    const pick = <T extends { id?: ID }>(all: T[], ids: ID[]) => all.filter((datum) => ids.includes(idOf(datum)));
+    for (const ids of idLists) {
+      expect(controller.getNodeData(ids)).toEqual(pick(controller.getNodeData(), ids));
+      expect(controller.getEdgeData(ids)).toEqual(pick(controller.getEdgeData(), ids));
+      expect(controller.getComboData(ids)).toEqual(pick(controller.getComboData(), ids));
+      expect(controller.getNodeLikeData(ids)).toEqual(pick(controller.getNodeLikeData(), ids));
+    }
+    // The same objects, not copies
+    expect(controller.getNodeData(['node-1'])[0]).toBe(controller.getNodeData()[0]);
+    expect(controller.getEdgeData(['node-3-node-4'])[0]).toBe(controller.getEdgeData()[2]);
+  });
+
+  it('removing nodes records the removed data', () => {
+    const controller = new DataController();
+    controller.addData(graphData());
+    const [node1, , node3] = controller.getNodeData();
+    const [edge1, edge2, edge3] = controller.getEdgeData();
+    controller.clearChanges();
+
+    controller.removeNodeData(['node-1', 'node-3']);
+
+    expect(controller.getChanges()).toEqual([
+      { type: ChangeType.EdgeRemoved, value: edge1 },
+      { type: ChangeType.NodeRemoved, value: node1 },
+      { type: ChangeType.EdgeRemoved, value: edge2 },
+      { type: ChangeType.EdgeRemoved, value: edge3 },
+      { type: ChangeType.NodeRemoved, value: node3 },
+    ]);
+    expect(controller.getNodeData().map(idOf)).toEqual(['node-2', 'node-4']);
+  });
+
+  it('removing k nodes does not scan every node or edge once per id', () => {
+    const n = 200;
+    const controller = new DataController();
+    controller.addData({
+      nodes: Array.from({ length: n }, (_, i) => ({ id: `${i}` })),
+      edges: Array.from({ length: n - 1 }, (_, i) => ({ id: `${i}-${i + 1}`, source: `${i}`, target: `${i + 1}` })),
+    });
+    const getAllNodes = jest.spyOn(controller.model, 'getAllNodes');
+    const getAllEdges = jest.spyOn(controller.model, 'getAllEdges');
+
+    controller.removeNodeData(Array.from({ length: n / 2 }, (_, i) => `${i * 2}`));
+
+    expect(getAllNodes).not.toHaveBeenCalled();
+    expect(getAllEdges).not.toHaveBeenCalled();
+    expect(controller.getNodeData()).toHaveLength(n / 2);
+    expect(controller.getEdgeData()).toHaveLength(0);
   });
 });
