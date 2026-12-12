@@ -142,3 +142,39 @@ describe('behavior brush select', () => {
     graph.destroy();
   });
 });
+
+describe('brush selection of edges', () => {
+  let graph: Graph;
+
+  beforeEach(async () => {
+    graph = await createDemoGraph(behaviorBrushSelect, { animation: false });
+  });
+
+  afterEach(() => graph.destroy());
+
+  function brush(x: number, y: number, endX: number, endY: number) {
+    graph.emit(CommonEvent.POINTER_DOWN, { canvas: { x, y }, targetType: 'canvas' });
+    graph.emit(CommonEvent.POINTER_MOVE, { canvas: { x: endX, y: endY } });
+    graph.emit(CommonEvent.POINTER_UP, { canvas: { x: endX, y: endY } });
+  }
+
+  it('does not select edges when brushing empty space around the origin', () => {
+    brush(-20, -20, 20, 20);
+    expect(graph.getElementDataByState('edge', 'selected')).toHaveLength(0);
+  });
+
+  it('checks both endpoints even when only edges are selectable', () => {
+    graph.updateBehavior({ key: 'brush-select', enableElements: ['edge'] });
+    brush(100, 150, 300, 275);
+    expect(graph.getElementDataByState('edge', 'selected').map((edge) => edge.id)).toEqual(['edge1']);
+    expect(graph.getElementDataByState('node', 'selected')).toHaveLength(0);
+  });
+
+  it('keeps a hidden edge out when both of its endpoints are selected', async () => {
+    await graph.hideElement('edge1', false);
+    brush(100, 150, 300, 275);
+    expect(graph.getElementState('node1')).toContain('selected');
+    expect(graph.getElementState('node2')).toContain('selected');
+    expect(graph.getElementState('edge1')).not.toContain('selected');
+  });
+});
