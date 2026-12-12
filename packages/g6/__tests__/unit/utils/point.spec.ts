@@ -167,6 +167,23 @@ describe('Point Functions', () => {
     expect(y).toBeCloseTo(19.6116, 4);
   });
 
+  it.each([false, true])('intersects a translated, tall ellipse (extended: %s)', (extended) => {
+    const ellipse = new Ellipse({ style: { cx: 40, cy: -30, rx: 50, ry: 100 } });
+    // The offset (-30, 80) is on the ellipse, and the endpoint is twice as far along that ray.
+    const [x, y] = getEllipseIntersectPoint([-20, 130], ellipse.getBounds(), extended);
+    expect(x).toBeCloseTo(extended ? 70 : 10);
+    expect(y).toBeCloseTo(extended ? -110 : 50);
+  });
+
+  it.each([
+    [0, 50],
+    [100, 0],
+    [0, 0],
+  ])('returns the center when an ellipse has a zero radius (%s, %s)', (rx, ry) => {
+    const bounds = new Ellipse({ style: { cx: 40, cy: -30, rx, ry } }).getBounds();
+    expect(getEllipseIntersectPoint([100, 100], bounds)).toEqual([bounds.center[0], bounds.center[1]]);
+  });
+
   it('getDiamondIntersectPoint', () => {
     expect(getPolygonIntersectPoint([100, 100], [0, 0], getDiamondPoints(100, 100)).point).toEqual([25, 25]);
     expect(getDiamondPoints(0, 0)).toEqual([
