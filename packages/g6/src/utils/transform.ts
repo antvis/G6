@@ -46,7 +46,7 @@ export function replaceTranslateInTransform(
   }
 
   const removedTranslate = transform ? transform.replace(/translate(3d)?\([^)]*\)/g, '') : '';
-  if (z === 0) {
+  if (!isNumber(z) || z === 0) {
     return `translate(${x}, ${y})${removedTranslate}`;
   } else {
     return `translate3d(${x}, ${y}, ${z})${removedTranslate}`;

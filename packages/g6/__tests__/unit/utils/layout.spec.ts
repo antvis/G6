@@ -10,7 +10,7 @@ import {
   layoutMapping2GraphData,
 } from '@/src/utils/layout';
 import dagreData from '@@/dataset/dagre.json';
-import { AntVDagreLayout, DagreLayout, type GraphEdge } from '@antv/layout';
+import { AntVDagreLayout, D3ForceLayout, DagreLayout, type GraphEdge } from '@antv/layout';
 
 class MockLayout {
   public id = 'mock';
@@ -154,6 +154,49 @@ describe('layout', () => {
       ],
       combos: [{ id: 'combo-1', style: { x: 10, y: 20, z: 0 } }],
     });
+  });
+
+  it('preserves G6 data in D3 force callbacks', async () => {
+    const data: GraphData = {
+      nodes: [
+        { id: 'source', data: { charge: -4 }, style: { size: [20, 20, 20] } },
+        { id: 'target', data: { charge: -2 }, style: { size: [60, 60, 60] } },
+      ],
+      edges: [{ id: 'edge', source: 'source', target: 'target', data: { gap: 10 }, style: { lineWidth: 2 } }],
+    };
+    const original = JSON.parse(JSON.stringify(data));
+    const context = { model: { isCombo: () => false } } as any;
+    const AdaptiveD3ForceLayout = layoutAdapter(D3ForceLayout, context);
+    const size = (node: any) => Math.max(...node.style.size);
+    const strength = jest.fn((node: any) => node.data.charge * size(node));
+    const radius = jest.fn(size);
+    const distance = jest.fn((edge: any) => size(edge.source) + size(edge.target) + edge.data.gap);
+    const edgeStrength = jest.fn((edge: any) => edge.style.lineWidth / 10);
+    const layout = new AdaptiveD3ForceLayout(context, {
+      enableWorker: false,
+      alphaDecay: 1,
+      manyBody: { strength },
+      collide: { radius },
+      link: { distance, strength: edgeStrength },
+    });
+
+    try {
+      const result = await layout.execute(data);
+
+      expect(strength.mock.results.map(({ value }) => value)).toEqual([-80, -120]);
+      expect(radius.mock.results.map(({ value }) => value)).toEqual([20, 60]);
+      expect(distance).toHaveReturnedWith(90);
+      expect(edgeStrength).toHaveReturnedWith(0.2);
+      expect(result.nodes).toHaveLength(2);
+      result.nodes!.forEach(({ style }) => {
+        expect(Number.isFinite(style!.x)).toBe(true);
+        expect(Number.isFinite(style!.y)).toBe(true);
+      });
+      expect(result.edges?.[0]).toMatchObject({ id: 'edge', source: 'source', target: 'target' });
+      expect(data).toEqual(original);
+    } finally {
+      layout.stop?.();
+    }
   });
 
   describe('layoutAdapter control points', () => {

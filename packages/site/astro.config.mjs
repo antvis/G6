@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const { version } = JSON.parse(readFileSync(new URL('../g6/package.json', import.meta.url), 'utf8'));
+const workspacePackages = ['g6', 'g6-extension-3d', 'g6-extension-react'];
+const workspaceDependencies = workspacePackages.map((name) => `@antv/${name}`);
 
 // Product content shared by the Astro theme and homepage slots.
 const site = {
@@ -326,15 +328,19 @@ export default {
   devToolbar: { enabled: false },
   vite: {
     optimizeDeps: {
+      // Local source must stay outside the dependency cache so edits trigger updates.
+      exclude: workspaceDependencies,
       include: [
         '@antv/astro-theme-antv > sucrase',
-        ...Object.keys(site.demo.dependencies).filter((name) => !name.startsWith('/')),
+        ...Object.keys(site.demo.dependencies).filter(
+          (name) => !name.startsWith('/') && !workspaceDependencies.includes(name),
+        ),
       ],
     },
     resolve: {
       // Exact matches keep extension packages and subpath imports intact.
       alias: [
-        ...['g6', 'g6-extension-3d', 'g6-extension-react'].map((name) => ({
+        ...workspacePackages.map((name) => ({
           find: new RegExp(`^@antv/${name}$`),
           replacement: fileURLToPath(new URL(`../${name}/src/index.ts`, import.meta.url)),
         })),

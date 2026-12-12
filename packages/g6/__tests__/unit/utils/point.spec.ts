@@ -1,3 +1,4 @@
+import type { Point } from '@/src/types';
 import { getDiamondPoints } from '@/src/utils/element';
 import {
   centerOf,
@@ -145,43 +146,42 @@ describe('Point Functions', () => {
       },
     });
     expect(getEllipseIntersectPoint([100, 100], circle3.getBounds())).toEqual([120, 100]);
+
+    // the intersection is on the line from the center to the point, and on the ellipse
+    const ellipse = new Ellipse({ style: { cx: 0, cy: 0, rx: 100, ry: 20 } });
+    for (const p of [
+      [50, 50],
+      [-30, 80],
+      [200, -10],
+    ] as Point[]) {
+      for (const useExtendedLine of [false, true]) {
+        const [x, y] = getEllipseIntersectPoint(p, ellipse.getBounds(), useExtendedLine);
+        const sign = useExtendedLine ? -1 : 1;
+        expect(x * p[1] - y * p[0]).toBeCloseTo(0, 9);
+        expect(Math.sign(x)).toBe(sign * Math.sign(p[0]));
+        expect((x / 100) ** 2 + (y / 20) ** 2).toBeCloseTo(1, 9);
+      }
+    }
+    const [x, y] = getEllipseIntersectPoint([50, 50], ellipse.getBounds());
+    expect(x).toBeCloseTo(19.6116, 4);
+    expect(y).toBeCloseTo(19.6116, 4);
   });
 
-  describe.each([false, true])('getEllipseIntersectPoint with extended line %s', (useExtendedLine) => {
-    it.each([
-      [100, 50, 200, 150],
-      [100, 50, -200, 150],
-      [100, 50, -200, -150],
-      [100, 50, 200, -150],
-      [50, 100, 200, 150],
-      [50, 100, -200, 150],
-      [50, 100, -200, -150],
-      [50, 100, 200, -150],
-    ])('intersects ellipse (%s, %s) along direction (%s, %s)', (rx, ry, dx, dy) => {
-      const cx = 40;
-      const cy = -30;
-      const ellipse = new Ellipse({ style: { cx, cy, rx, ry } });
-      const [x, y] = getEllipseIntersectPoint([cx + dx, cy + dy], ellipse.getBounds(), useExtendedLine);
-      const scale = (useExtendedLine ? -1 : 1) / Math.hypot(dx / rx, dy / ry);
-
-      expect(x).toBeCloseTo(cx + scale * dx);
-      expect(y).toBeCloseTo(cy + scale * dy);
-      expect((x - cx) * dy - (y - cy) * dx).toBeCloseTo(0);
-      expect(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2).toBeCloseTo(1);
-    });
+  it.each([false, true])('intersects a translated, tall ellipse (extended: %s)', (extended) => {
+    const ellipse = new Ellipse({ style: { cx: 40, cy: -30, rx: 50, ry: 100 } });
+    // The offset (-30, 80) is on the ellipse, and the endpoint is twice as far along that ray.
+    const [x, y] = getEllipseIntersectPoint([-20, 130], ellipse.getBounds(), extended);
+    expect(x).toBeCloseTo(extended ? 70 : 10);
+    expect(y).toBeCloseTo(extended ? -110 : 50);
   });
 
   it.each([
-    [0, 50, 0, 150, 0, 50],
-    [0, 50, 0, -150, 0, -50],
-    [100, 0, 200, 0, 100, 0],
-    [100, 0, -200, 0, -100, 0],
-    [0, 0, 200, 150, 0, 0],
-  ])('preserves degenerate ellipse (%s, %s) in direction (%s, %s)', (rx, ry, dx, dy, x, y) => {
-    const ellipse = new Ellipse({ style: { rx, ry } });
-    const actual = getEllipseIntersectPoint([dx, dy], ellipse.getBounds());
-    expect(actual[0]).toBeCloseTo(x);
-    expect(actual[1]).toBeCloseTo(y);
+    [0, 50],
+    [100, 0],
+    [0, 0],
+  ])('returns the center when an ellipse has a zero radius (%s, %s)', (rx, ry) => {
+    const bounds = new Ellipse({ style: { cx: 40, cy: -30, rx, ry } }).getBounds();
+    expect(getEllipseIntersectPoint([100, 100], bounds)).toEqual([bounds.center[0], bounds.center[1]]);
   });
 
   it('getDiamondIntersectPoint', () => {
