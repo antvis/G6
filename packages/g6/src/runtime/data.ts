@@ -504,6 +504,49 @@ export class DataController {
     );
   }
 
+  /**
+   * <zh/> 批量计算元素置顶后的 zIndex，结果与逐个调用 getFrontZIndex 相同，但节点和边共用一次数据遍历
+   *
+   * <en/> Calculate the zIndex after several elements are placed on top. The result is the same as calling getFrontZIndex for each element, but nodes and edges share one pass over the data
+   * @param ids - <zh/> 元素 ID 数组 | <en/> element ID array
+   * @returns <zh/> 元素 ID 到置顶后 zIndex 的映射 | <en/> map from element ID to its zIndex on top
+   */
+  public getFrontZIndexes(ids: ID[]): Map<ID, number> {
+    const zIndexes = new Map<ID, number>();
+    // 所有元素 zIndex + 1 的最大值、次大值，以及取到最大值的元素数量
+    // The highest and second-highest zIndex + 1 over all elements, and how many elements reach the highest
+    let summary: { first: number; second: number; count: number } | undefined;
+
+    ids.forEach((id) => {
+      // combo 需要排除其祖先，沿用逐个计算 / Combos exclude their ancestors, so they keep the per-element computation
+      if (this.getElementType(id) === 'combo') {
+        zIndexes.set(id, this.getFrontZIndex(id));
+        return;
+      }
+
+      if (!summary) {
+        summary = { first: -Infinity, second: -Infinity, count: 0 };
+        const visit = (datum: ElementDatum) => {
+          const value = (datum?.style?.zIndex || 0) + 1;
+          if (value > summary!.first) [summary!.second, summary!.first, summary!.count] = [summary!.first, value, 1];
+          else if (value === summary!.first) summary!.count++;
+          else if (value > summary!.second) summary!.second = value;
+        };
+        this.model.getAllNodes().forEach((node) => visit(toG6Data(node)));
+        this.model.getAllEdges().forEach((edge) => visit(toG6Data(edge)));
+      }
+
+      // 排除当前元素：若它是唯一取到最大值的元素，则其余元素的最大值为次大值
+      // Exclude the current element: if it alone reaches the highest value, the other elements' highest is the second-highest
+      const zIndex = this.getElementDataById(id).style?.zIndex || 0;
+      const { first, second, count } = summary;
+      const others = zIndex + 1 === first && count === 1 ? second : first;
+      zIndexes.set(id, Math.max(zIndex, 0, others));
+    });
+
+    return zIndexes;
+  }
+
   protected updateNodeLikeHierarchy(data: NodeLikeData[]) {
     if (!this.enableUpdateNodeLikeHierarchy) return;
     const { model } = this;
