@@ -10,6 +10,7 @@ import {
   layoutMapping2GraphData,
 } from '@/src/utils/layout';
 import dagreData from '@@/dataset/dagre.json';
+import { AntVDagreLayout, D3ForceLayout, DagreLayout, type GraphEdge } from '@antv/layout';
 
 class MockLayout {
   public id = 'mock';
@@ -152,6 +153,139 @@ describe('layout', () => {
         },
       ],
       combos: [{ id: 'combo-1', style: { x: 10, y: 20, z: 0 } }],
+    });
+  });
+
+  it('preserves G6 data in D3 force callbacks', async () => {
+    const data: GraphData = {
+      nodes: [
+        { id: 'source', data: { charge: -4 }, style: { size: [20, 20, 20] } },
+        { id: 'target', data: { charge: -2 }, style: { size: [60, 60, 60] } },
+      ],
+      edges: [{ id: 'edge', source: 'source', target: 'target', data: { gap: 10 }, style: { lineWidth: 2 } }],
+    };
+    const original = JSON.parse(JSON.stringify(data));
+    const context = { model: { isCombo: () => false } } as any;
+    const AdaptiveD3ForceLayout = layoutAdapter(D3ForceLayout, context);
+    const size = (node: any) => Math.max(...node.style.size);
+    const strength = jest.fn((node: any) => node.data.charge * size(node));
+    const radius = jest.fn(size);
+    const distance = jest.fn((edge: any) => size(edge.source) + size(edge.target) + edge.data.gap);
+    const edgeStrength = jest.fn((edge: any) => edge.style.lineWidth / 10);
+    const layout = new AdaptiveD3ForceLayout(context, {
+      enableWorker: false,
+      alphaDecay: 1,
+      manyBody: { strength },
+      collide: { radius },
+      link: { distance, strength: edgeStrength },
+    });
+
+    try {
+      const result = await layout.execute(data);
+
+      expect(strength.mock.results.map(({ value }) => value)).toEqual([-80, -120]);
+      expect(radius.mock.results.map(({ value }) => value)).toEqual([20, 60]);
+      expect(distance).toHaveReturnedWith(90);
+      expect(edgeStrength).toHaveReturnedWith(0.2);
+      expect(result.nodes).toHaveLength(2);
+      result.nodes!.forEach(({ style }) => {
+        expect(Number.isFinite(style!.x)).toBe(true);
+        expect(Number.isFinite(style!.y)).toBe(true);
+      });
+      expect(result.edges?.[0]).toMatchObject({ id: 'edge', source: 'source', target: 'target' });
+      expect(data).toEqual(original);
+    } finally {
+      layout.stop?.();
+    }
+  });
+
+  describe('layoutAdapter control points', () => {
+    const context = { model: { isCombo: () => false } } as any;
+    const createData = (): GraphData => ({
+      nodes: [
+        { id: 'source', style: { size: 32 } },
+        { id: 'target', style: { size: 32 } },
+      ],
+      edges: [{ id: 'edge', source: 'source', target: 'target' }],
+    });
+
+    it.each(['LR', 'RL', 'TB', 'BT'])('excludes Dagre endpoints for %s', async (rankdir) => {
+      const data = createData();
+      const original = JSON.parse(JSON.stringify(data));
+      const AdaptiveDagreLayout = layoutAdapter(DagreLayout, context);
+      const layout = new AdaptiveDagreLayout(context, { rankdir, nodeSize: 32, ranksep: 50, enableWorker: false });
+
+      const result = await layout.execute(data);
+      const rawEdges: GraphEdge[] = [];
+      invokeLayoutMethod(layout, 'forEachEdge', (edge: GraphEdge) => rawEdges.push(edge));
+
+      expect(rawEdges).toHaveLength(1);
+      const rawPoints = rawEdges[0].points;
+      const source = result.nodes!.find((node) => node.id === 'source')!.style!;
+      const target = result.nodes!.find((node) => node.id === 'target')!.style!;
+      const midpoint = [(Number(source.x) + Number(target.x)) / 2, (Number(source.y) + Number(target.y)) / 2, 0];
+      const direction = rankdir === 'LR' || rankdir === 'TB' ? 1 : -1;
+      const offset = rankdir === 'LR' || rankdir === 'RL' ? [direction * 16, 0] : [0, direction * 16];
+
+      expect(result.edges?.[0].style?.controlPoints).toEqual([midpoint]);
+      expect(result.edges?.[0].style?.controlPoints).not.toBe(rawPoints);
+      expect(rawPoints).toEqual([
+        [Number(source.x) + offset[0], Number(source.y) + offset[1], 0],
+        midpoint,
+        [Number(target.x) - offset[0], Number(target.y) - offset[1], 0],
+      ]);
+      expect(data).toEqual(original);
+    });
+
+    it('preserves AntVDagre control points', async () => {
+      const data = createData();
+      const original = JSON.parse(JSON.stringify(data));
+      const AdaptiveAntVDagreLayout = layoutAdapter(AntVDagreLayout, context);
+      const layout = new AdaptiveAntVDagreLayout(context, {
+        rankdir: 'LR',
+        nodeSize: 32,
+        ranksep: 50,
+        controlPoints: true,
+        edgeLabelSpace: true,
+        enableWorker: false,
+      });
+
+      const result = await layout.execute(data);
+      const rawEdges: GraphEdge[] = [];
+      invokeLayoutMethod(layout, 'forEachEdge', (edge: GraphEdge) => rawEdges.push(edge));
+
+      expect(rawEdges).toHaveLength(1);
+      expect(rawEdges[0].points).toBeDefined();
+      expect(rawEdges[0].points!.length).toBeGreaterThan(0);
+      expect(result.edges?.[0].style?.controlPoints).toEqual(rawEdges[0].points);
+      expect(data).toEqual(original);
+    });
+
+    it.each([
+      { id: 'dagre', points: undefined },
+      { id: 'dagre', points: [] },
+      { id: 'custom', points: undefined },
+      { id: 'custom', points: [] },
+    ])('handles $id with points=$points', async ({ id, points }) => {
+      class EmptyPointsLayout extends MockLayout {
+        public id = id;
+
+        public forEachEdge(callback: (edge: any) => void) {
+          super.forEachEdge((edge) => callback({ ...edge, points }));
+        }
+      }
+
+      const data = createData();
+      const original = JSON.parse(JSON.stringify(data));
+      const AdaptiveEmptyPointsLayout = layoutAdapter(EmptyPointsLayout as any, context);
+      const layout = new AdaptiveEmptyPointsLayout(context);
+
+      const result = await layout.execute(data);
+      expect(result.edges?.[0].style?.controlPoints).toEqual([]);
+      expect(data).toEqual(original);
+
+      const emptyResult = await layout.execute({ ...data, edges: [] });
+      expect(emptyResult.edges).toEqual([]);
     });
   });
 
