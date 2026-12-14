@@ -1756,9 +1756,10 @@ export class Graph extends EventEmitter {
     const ids = Array.isArray(id) ? id : [id];
     const { model } = this.context;
     const zIndexes: Record<ID, number> = {};
+    const frontZIndexes = model.getFrontZIndexes(ids);
 
     ids.map((_id) => {
-      const zIndex = model.getFrontZIndex(_id);
+      const zIndex = frontZIndexes.get(_id)!;
       const elementType = model.getElementType(_id);
       if (elementType === 'combo') {
         const ancestor = model.getAncestorsData(_id, COMBO_KEY).at(-1) || this.getComboData(_id);

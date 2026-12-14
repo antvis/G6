@@ -132,11 +132,20 @@ export class DataController {
   }
 
   public getNodeData(ids?: ID[]) {
+    // 单个 id 直接查找，不遍历所有节点：removeNodeData 等逐个 id 调用，遍历会使删除 k 个节点的开销为 O(n·k)
+    // look a single id up directly: removeNodeData and others call this once per id, and a scan makes removing k nodes O(n·k)
+    // 多个 id 仍按模型顺序遍历，用 Set 判断是否包含
+    // several ids still scan in model order, with a Set for membership
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasNode(id) && !this.isCombo(id) ? [toG6Data(this.model.getNode(id)) as NodeData] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllNodes().reduce((acc, node) => {
       const data = toG6Data(node);
       if (this.isCombo(idOf(data))) return acc;
-      if (ids === undefined) acc.push(data);
-      else ids.includes(idOf(data)) && acc.push(data);
+      if (idSet === undefined) acc.push(data);
+      else idSet.has(idOf(data)) && acc.push(data);
       return acc;
     }, [] as NodeData[]);
   }
@@ -146,21 +155,31 @@ export class DataController {
   }
 
   public getEdgeData(ids?: ID[]) {
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasEdge(id) ? [toG6Data(this.model.getEdge(id))] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllEdges().reduce((acc, edge) => {
       const data = toG6Data(edge);
-      if (ids === undefined) acc.push(data);
-      else ids.includes(idOf(data)) && acc.push(data);
+      if (idSet === undefined) acc.push(data);
+      else idSet.has(idOf(data)) && acc.push(data);
       return acc;
     }, [] as EdgeData[]);
   }
 
   public getComboData(ids?: ID[]) {
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasNode(id) && this.isCombo(id) ? [toG6Data(this.model.getNode(id)) as ComboData] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllNodes().reduce((acc, combo) => {
       const data = toG6Data(combo);
       if (!this.isCombo(idOf(data))) return acc;
 
-      if (ids === undefined) acc.push(data as ComboData);
-      else ids.includes(idOf(data)) && acc.push(data as ComboData);
+      if (idSet === undefined) acc.push(data as ComboData);
+      else idSet.has(idOf(data)) && acc.push(data as ComboData);
       return acc;
     }, [] as ComboData[]);
   }
@@ -254,9 +273,14 @@ export class DataController {
    * @returns <zh/> 节点和 combo 的数据 | <en/> node and combo data
    */
   public getNodeLikeData(ids?: ID[]) {
+    if (ids?.length === 1) {
+      const [id] = ids;
+      return this.model.hasNode(id) ? [toG6Data(this.model.getNode(id))] : [];
+    }
+    const idSet = ids && new Set(ids);
     return this.model.getAllNodes().reduce((acc, node) => {
       const data = toG6Data(node);
-      if (ids) ids.includes(idOf(data)) && acc.push(data);
+      if (idSet) idSet.has(idOf(data)) && acc.push(data);
       else acc.push(data);
       return acc;
     }, [] as NodeLikeData[]);
@@ -502,6 +526,49 @@ export class DataController {
         .flat()
         .map((datum) => (datum?.style?.zIndex || 0) + 1),
     );
+  }
+
+  /**
+   * <zh/> 批量计算元素置顶后的 zIndex，结果与逐个调用 getFrontZIndex 相同，但节点和边共用一次数据遍历
+   *
+   * <en/> Calculate the zIndex after several elements are placed on top. The result is the same as calling getFrontZIndex for each element, but nodes and edges share one pass over the data
+   * @param ids - <zh/> 元素 ID 数组 | <en/> element ID array
+   * @returns <zh/> 元素 ID 到置顶后 zIndex 的映射 | <en/> map from element ID to its zIndex on top
+   */
+  public getFrontZIndexes(ids: ID[]): Map<ID, number> {
+    const zIndexes = new Map<ID, number>();
+    // 所有元素 zIndex + 1 的最大值、次大值，以及取到最大值的元素数量
+    // The highest and second-highest zIndex + 1 over all elements, and how many elements reach the highest
+    let summary: { first: number; second: number; count: number } | undefined;
+
+    ids.forEach((id) => {
+      // combo 需要排除其祖先，沿用逐个计算 / Combos exclude their ancestors, so they keep the per-element computation
+      if (this.getElementType(id) === 'combo') {
+        zIndexes.set(id, this.getFrontZIndex(id));
+        return;
+      }
+
+      if (!summary) {
+        summary = { first: -Infinity, second: -Infinity, count: 0 };
+        const visit = (datum: ElementDatum) => {
+          const value = (datum?.style?.zIndex || 0) + 1;
+          if (value > summary!.first) [summary!.second, summary!.first, summary!.count] = [summary!.first, value, 1];
+          else if (value === summary!.first) summary!.count++;
+          else if (value > summary!.second) summary!.second = value;
+        };
+        this.model.getAllNodes().forEach((node) => visit(toG6Data(node)));
+        this.model.getAllEdges().forEach((edge) => visit(toG6Data(edge)));
+      }
+
+      // 排除当前元素：若它是唯一取到最大值的元素，则其余元素的最大值为次大值
+      // Exclude the current element: if it alone reaches the highest value, the other elements' highest is the second-highest
+      const zIndex = this.getElementDataById(id).style?.zIndex || 0;
+      const { first, second, count } = summary;
+      const others = zIndex + 1 === first && count === 1 ? second : first;
+      zIndexes.set(id, Math.max(zIndex, 0, others));
+    });
+
+    return zIndexes;
   }
 
   protected updateNodeLikeHierarchy(data: NodeLikeData[]) {
