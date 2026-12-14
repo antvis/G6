@@ -166,6 +166,24 @@ export class AutoAdaptLabel extends BaseBehavior<AutoAdaptLabelOptions> {
     return nodesWithCentrality.sort((a, b) => b.centrality - a.centrality).map((item) => item.node);
   };
 
+  /**
+   * <zh/> 按元素数据排序：每个元素的数据按 ID 只查找一次，比较函数按 (a, b) 的顺序接收数据
+   *
+   * <en/> Sort elements by their data: each element's datum is looked up once by ID, and the comparator receives the data in (a, b) order
+   * @param elements - <zh/> 待排序元素 | <en/> elements to sort
+   * @param getDatum - <zh/> 根据 ID 获取数据 | <en/> get the datum by ID
+   * @param compare - <zh/> 比较函数 | <en/> comparator
+   * @returns <zh/> 排序后的元素 | <en/> sorted elements
+   */
+  private sortByData = <T extends ElementDatum>(
+    elements: Element[],
+    getDatum: (id: ID) => T | undefined,
+    compare: (a: T, b: T) => number,
+  ) => {
+    const data = new Map(elements.map((element) => [element.id, getDatum(element.id) as T]));
+    return elements.sort((a, b) => compare(data.get(a.id)!, data.get(b.id)!));
+  };
+
   protected sortLabelElementsInView = (labelElements: Element[]): Element[] => {
     const { sort, sortNode, sortCombo, sortEdge } = this.options;
     const { model } = this.context;
@@ -176,15 +194,23 @@ export class AutoAdaptLabel extends BaseBehavior<AutoAdaptLabelOptions> {
     const { node: nodes = [], edge: edges = [], combo: combos = [] } = groupBy(labelElements, (el) => (el as any).type);
 
     const sortedCombos = isFunction(sortCombo)
-      ? combos.sort((a, b) => sortCombo(...(model.getComboData([a.id, b.id]) as [ComboData, ComboData])))
+      ? this.sortByData(
+          combos,
+          (id) => (model.hasCombo(id) ? (model.getNodeLikeDatum(id) as ComboData) : undefined),
+          sortCombo,
+        )
       : combos;
 
     const sortedNodes = isFunction(sortNode)
-      ? nodes.sort((a, b) => sortNode(...(model.getNodeData([a.id, b.id]) as [NodeData, NodeData])))
+      ? this.sortByData(
+          nodes,
+          (id) => (model.hasNode(id) ? (model.getNodeLikeDatum(id) as NodeData) : undefined),
+          sortNode,
+        )
       : this.sortNodesByCentrality(nodes as Node[], sortNode);
 
     const sortedEdges = isFunction(sortEdge)
-      ? edges.sort((a, b) => sortEdge(...(model.getEdgeData([a.id, b.id]) as [EdgeData, EdgeData])))
+      ? this.sortByData(edges, (id) => (model.hasEdge(id) ? model.getEdgeDatum(id) : undefined), sortEdge)
       : edges;
 
     return [...sortedCombos, ...sortedNodes, ...sortedEdges];
