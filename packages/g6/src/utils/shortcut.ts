@@ -16,7 +16,7 @@ function isModifierKey(key: string) {
   return MODIFIER_KEYS.has(key);
 }
 
-const lowerCaseKeys = (keys: ShortcutKey) => keys.map((key) => (isString(key) ? key.toLocaleLowerCase() : key));
+const lowerCaseKey = (key: string) => (isString(key) ? key.toLocaleLowerCase() : key);
 
 export class Shortcut {
   private map: Map<ShortcutKey, Handler> = new Map();
@@ -60,8 +60,8 @@ export class Shortcut {
    */
   public match(key: ShortcutKey) {
     // 排序
-    const recordKeyList = lowerCaseKeys(Array.from(this.recordKey)).sort();
-    const keyList = lowerCaseKeys(key).sort();
+    const recordKeyList = Array.from(this.recordKey).sort();
+    const keyList = key.map(lowerCaseKey).sort();
     return isEqual(recordKeyList, keyList);
   }
 
@@ -88,23 +88,23 @@ export class Shortcut {
 
   private onKeyDown = (event: KeyboardEvent) => {
     if (!event?.key) return;
-    this.recordKey.add(event.key);
+    this.recordKey.add(lowerCaseKey(event.key));
     this.trigger(event);
   };
 
   private onKeyUp = (event: KeyboardEvent) => {
     if (!event?.key) return;
-    this.recordKey.delete(event.key);
+    this.recordKey.delete(lowerCaseKey(event.key));
   };
 
   private onKeyDownWindow = (event: KeyboardEvent) => {
     if (!isModifierKey(event.key)) return;
-    this.recordKey.add(event.key);
+    this.recordKey.add(lowerCaseKey(event.key));
   };
 
   private onKeyUpWindow = (event: KeyboardEvent) => {
     if (!isModifierKey(event.key)) return;
-    this.recordKey.delete(event.key);
+    this.recordKey.delete(lowerCaseKey(event.key));
   };
 
   private trigger(event: KeyboardEvent) {
