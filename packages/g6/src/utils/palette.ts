@@ -1,4 +1,4 @@
-import { groupBy } from '@antv/util';
+import { groupBy, isNil } from '@antv/util';
 import type { CategoricalPalette } from '../palettes/types';
 import { getExtension } from '../registry/get';
 import type { PaletteOptions, STDPaletteOptions } from '../spec/element/palette';
@@ -83,7 +83,7 @@ export function assignColorByPalette(data: ElementData, palette?: STDPaletteOpti
     const groupData = groupBy<ElementDatum>(data, (datum) => {
       if (!field) return 'default';
       const key = parseField(field, datum);
-      return key === undefined || key === null ? 'default' : String(key);
+      return isNil(key) ? 'default' : String(key);
     });
 
     const groupKeys = Object.keys(groupData);
