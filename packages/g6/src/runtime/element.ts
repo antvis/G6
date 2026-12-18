@@ -668,9 +668,9 @@ export class ElementController {
       const modifiedPosition = positionOf(target);
       const delta = subtract(originalPosition, modifiedPosition);
       layoutResult.nodes?.forEach((node) => {
-        if (node.style?.x) node.style.x += delta[0];
-        if (node.style?.y) node.style.y += delta[1];
-        if (node.style?.z) node.style.z += delta[2] || 0;
+        if (typeof node.style?.x === 'number') node.style.x += delta[0];
+        if (typeof node.style?.y === 'number') node.style.y += delta[1];
+        if (typeof node.style?.z === 'number') node.style.z += delta[2] || 0;
       });
     }
   }
