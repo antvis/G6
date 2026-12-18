@@ -83,7 +83,7 @@ export function assignColorByPalette(data: ElementData, palette?: STDPaletteOpti
     const groupData = groupBy<ElementDatum>(data, (datum) => {
       if (!field) return 'default';
       const key = parseField(field, datum);
-      return key ? String(key) : 'default';
+      return key === undefined || key === null ? 'default' : String(key);
     });
 
     const groupKeys = Object.keys(groupData);

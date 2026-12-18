@@ -118,6 +118,26 @@ describe('palette', () => {
     });
   });
 
+  it('assignColorByPalette discrete with a zero category', () => {
+    const data = [
+      { id: 'node-1', data: { category: 0 } },
+      { id: 'node-2', data: { category: 1 } },
+      { id: 'node-3', data: {} },
+    ];
+
+    expect(
+      assignColorByPalette(data, {
+        type: 'group',
+        color: ['#111111', '#222222', '#333333'],
+        field: 'category',
+      }),
+    ).toEqual({
+      'node-1': '#111111',
+      'node-2': '#222222',
+      'node-3': '#333333',
+    });
+  });
+
   it('assignColorByPalette continuous', () => {
     register('palette', 'custom-blues', (value) => `rgb(0, 0, ${(value * 255).toFixed(0)})`);
 
