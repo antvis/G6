@@ -1,0 +1,1 @@
+import{t as e}from"./client.CNdJaVQ_.js";export default e();
