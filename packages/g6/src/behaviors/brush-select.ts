@@ -292,26 +292,28 @@ export class BrushSelect extends BaseBehavior<BrushSelectOptions> {
     if (!itemTypes || itemTypes.length === 0) return [];
 
     const elements: ID[] = [];
-
+    const selectEdges = itemTypes.includes('edge');
+    const endpoints = new Set<ID>();
     const graphData = graph.getData();
-    itemTypes.forEach((itemType) => {
-      graphData[`${itemType}s`].forEach((datum) => {
+    // Edges have no independent position. Test their endpoints even in edge-only mode.
+    for (const type of ['node', 'combo'] as const) {
+      const selectable = itemTypes.includes(type);
+      if (!selectable && !selectEdges) continue;
+      for (const datum of graphData[`${type}s`]) {
         const id = idOf(datum);
         if (graph.getElementVisibility(id) !== 'hidden' && isPointInPolygon(graph.getElementPosition(id), points)) {
-          elements.push(id);
+          if (selectable) elements.push(id);
+          if (selectEdges) endpoints.add(id);
         }
-      });
-    });
+      }
+    }
 
-    // 如果边的两端节点都在框选范围内，则边也被选中 | If source node and target node are within the selection range, that edge is also selected
-    if (itemTypes.includes('edge')) {
-      const edges = graphData.edges;
-      edges?.forEach((edge) => {
-        const { source, target } = edge;
-        if (elements.includes(source) && elements.includes(target)) {
-          elements.push(idOf(edge));
-        }
-      });
+    if (selectEdges) {
+      for (const edge of graphData.edges) {
+        if (!endpoints.has(edge.source) || !endpoints.has(edge.target)) continue;
+        const id = idOf(edge);
+        if (graph.getElementVisibility(id) !== 'hidden') elements.push(id);
+      }
     }
 
     return elements;
