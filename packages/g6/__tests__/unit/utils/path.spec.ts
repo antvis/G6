@@ -18,6 +18,15 @@ describe('path', () => {
       ['M', 0, 0],
       ['A', 1, 1, 0, 0, 0, 0, 0],
     ]);
+    // Scientific notation keeps its exponent sign with the number.
+    expect(parsePath('M 1e-3 2 L 3 4')).toEqual([
+      ['M', 0.001, 2],
+      ['L', 3, 4],
+    ]);
+    expect(parsePath('M-1.5.5L2e2-3')).toEqual([
+      ['M', -1.5, 0.5],
+      ['L', 200, -3],
+    ]);
     // Q
     expect(parsePath('M 0 0 Q 1 1 0 0')).toEqual([
       ['M', 0, 0],
