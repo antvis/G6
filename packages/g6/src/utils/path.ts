@@ -53,12 +53,13 @@ const PATH_COMMANDS: Record<PathCommand, string[]> = {
  * @returns <zh/> 路径段数组 | <en/> path segment array
  */
 export function parsePath(path: string): PathArray {
-  const items = path
-    .replace(/[\n\r]/g, '')
-    .replace(/-/g, ' -')
-    .replace(/(\d*\.)(\d+)(?=\.)/g, '$1$2 ')
-    .trim()
-    .split(/\s*,|\s+/);
+  // Tokenize commands and numbers directly. Splitting on whitespace after
+  // inserting a space before every '-' broke scientific notation: the '-'
+  // in 1e-3 became a separate token, shifting every following coordinate.
+  const items =
+    path.match(
+      /[MLHVCSQTAZmlhvcsqtaz]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g,
+    ) || [];
   const segments = [];
   let currentCommand = '' as PathCommand;
   let currentElement: Record<string, any> = {};
