@@ -132,6 +132,9 @@ export const getClosedSpline = (points: Point[]): PathArray => {
   const last = points[points.length - 1];
   const lastSecond = points[points.length - 2];
 
+  // Work on a copy: mutating the caller's array made a second call with
+  // the same points produce a different, longer spline.
+  points = [...points];
   points.unshift(lastSecond, last);
   points.push(first, second);
 

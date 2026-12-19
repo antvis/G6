@@ -50,6 +50,21 @@ describe('path', () => {
     ]);
   });
 
+  it('getClosedSpline does not mutate its input', () => {
+    const points: [number, number][] = [
+      [0, 0],
+      [6, 6],
+      [12, 0],
+    ];
+    const first = getClosedSpline(points);
+    expect(points).toEqual([
+      [0, 0],
+      [6, 6],
+      [12, 0],
+    ]);
+    expect(getClosedSpline(points)).toEqual(first);
+  });
+
   it('getClosedSpline', () => {
     expect(getClosedSpline([])).toEqual(EMPTY_PATH);
     expect(
