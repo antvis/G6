@@ -1892,10 +1892,12 @@ export class Graph extends EventEmitter {
           },
     );
 
-    if (elementType === 'node') await element!.collapseNode(id, options);
-    else if (elementType === 'combo') await element!.collapseCombo(id, !!options.animation);
-
-    this.isCollapsingExpanding = false;
+    try {
+      if (elementType === 'node') await element!.collapseNode(id, options);
+      else if (elementType === 'combo') await element!.collapseCombo(id, !!options.animation);
+    } finally {
+      this.isCollapsingExpanding = false;
+    }
   }
 
   /**
@@ -1929,10 +1931,12 @@ export class Graph extends EventEmitter {
           },
     );
 
-    if (elementType === 'node') await element!.expandNode(id, options);
-    else if (elementType === 'combo') await element!.expandCombo(id, !!options.animation);
-
-    this.isCollapsingExpanding = false;
+    try {
+      if (elementType === 'node') await element!.expandNode(id, options);
+      else if (elementType === 'combo') await element!.expandCombo(id, !!options.animation);
+    } finally {
+      this.isCollapsingExpanding = false;
+    }
   }
 
   private setElementCollapsibility(id: ID, collapsed: boolean) {
