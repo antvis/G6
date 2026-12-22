@@ -47,19 +47,17 @@ export function dfs<N>(
  * @param navigator - <zh/> 获取子节点函数 | <en/> get children function
  */
 export function bfs<N>(node: N, visitor: (node: N, depth: number) => void, navigator: (node: N) => N[] | undefined) {
-  const queue: [N, number][] = [[node, 0]];
-
-  while (queue.length) {
-    const [current, depth] = queue.shift()!;
-
-    visitor(current, depth);
-
-    const children = navigator(current);
-
-    if (children) {
-      for (const child of children) {
-        queue.push([child, depth + 1]);
-      }
+  let level = [node];
+  let depth = 0;
+  while (level.length) {
+    const next: N[] = [];
+    for (const current of level) {
+      visitor(current, depth);
+      const children = navigator(current);
+      if (!children) continue;
+      for (const child of children) next.push(child);
     }
+    level = next;
+    depth++;
   }
 }

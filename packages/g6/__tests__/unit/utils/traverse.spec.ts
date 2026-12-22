@@ -84,17 +84,20 @@ describe('traverse', () => {
     expect(result).toEqual({ 1: 0, 2: 1, 3: 2, 4: 3, 5: 1, 6: 2 });
   });
 
-  it('bfs', () => {
-    const result: Record<number, number> = {};
-
+  it('visits each breadth-first level in sibling order', () => {
+    const visits: [number, number][] = [];
     bfs(
       tree,
-      (node, depth) => {
-        result[node.value] = depth;
-      },
+      (node, depth) => visits.push([node.value, depth]),
       (node) => node.children,
     );
-
-    expect(result).toEqual({ 1: 0, 2: 1, 5: 1, 3: 2, 6: 2, 4: 3 });
+    expect(visits).toEqual([
+      [1, 0],
+      [2, 1],
+      [5, 1],
+      [3, 2],
+      [6, 2],
+      [4, 3],
+    ]);
   });
 });
