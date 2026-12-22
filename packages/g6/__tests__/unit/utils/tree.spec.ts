@@ -1,6 +1,21 @@
+import type { TreeData } from '@/src/types';
 import { treeToGraphData } from '@/src/utils/tree';
 
 describe('tree', () => {
+  it('converts a deep chain without overflowing the call stack', () => {
+    const depth = 20000;
+    let tree: TreeData = { id: String(depth) };
+    for (let i = depth - 1; i >= 0; i--) {
+      tree = { id: String(i), children: [tree] };
+    }
+
+    const { nodes, edges } = treeToGraphData(tree);
+    expect(nodes).toHaveLength(depth + 1);
+    expect(edges).toHaveLength(depth);
+    expect(nodes![depth]).toEqual({ id: String(depth), depth });
+    expect(edges![depth - 1]).toEqual({ source: String(depth - 1), target: String(depth) });
+  });
+
   it('treeToGraphData', () => {
     expect(
       treeToGraphData({

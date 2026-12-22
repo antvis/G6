@@ -19,17 +19,23 @@ export function dfs<N>(
   mode: 'BT' | 'TB',
   depth: number = 0,
 ) {
-  if (mode === 'TB') visitor(node, depth);
-
-  const children = navigator(node);
-
-  if (children) {
-    for (const child of children) {
-      dfs(child, visitor, navigator, mode, depth + 1);
-    }
+  // Keep a cursor per ancestor so siblings are visited in their original order.
+  const stack: { node: N; children: N[]; next: number }[] = [];
+  function enter(current: N) {
+    if (mode === 'TB') visitor(current, depth + stack.length);
+    stack.push({ node: current, children: navigator(current) ?? [], next: 0 });
   }
 
-  if (mode === 'BT') visitor(node, depth);
+  enter(node);
+  while (stack.length) {
+    const frame = stack[stack.length - 1];
+    if (frame.next < frame.children.length) {
+      enter(frame.children[frame.next++]);
+    } else {
+      stack.pop();
+      if (mode === 'BT') visitor(frame.node, depth + stack.length);
+    }
+  }
 }
 
 /**

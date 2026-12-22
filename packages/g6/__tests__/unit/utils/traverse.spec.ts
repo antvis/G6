@@ -10,6 +10,20 @@ const tree: HierarchyStructure<{ value: number }> = {
 };
 
 describe('traverse', () => {
+  it('preserves the initial depth and postorder on a deep branch', () => {
+    const result: number[] = [];
+    dfs<number>(
+      0,
+      (_, depth) => result.push(depth),
+      (i) => (i < 20000 ? [i + 1] : undefined),
+      'BT',
+      7,
+    );
+    expect(result).toHaveLength(20001);
+    expect(result[0]).toBe(20007);
+    expect(result[20000]).toBe(7);
+  });
+
   it('dfs TB', () => {
     const result: number[] = [];
 
