@@ -36,6 +36,23 @@ describe('relation', () => {
     expect(getElementNthDegreeIds(graph, 'node', '1', 1, 'out')).toEqual(['1', '1-2', '1-3', '2', '3']);
   });
 
+  it('does not expand the nodes at the requested depth', () => {
+    const lookup = jest.spyOn(graph, 'getRelatedEdgesData');
+    try {
+      expect(getNodeNthDegreeIds(graph, '1', 0)).toEqual(['1']);
+      expect(lookup).not.toHaveBeenCalled();
+
+      expect(getNodeNthDegreeIds(graph, '1', 1, 'out')).toEqual(['1', '1-2', '1-3', '2', '3']);
+      expect(lookup.mock.calls).toEqual([['1', 'out']]);
+
+      lookup.mockClear();
+      getNodeNthDegreeIds(graph, '1', 3);
+      expect(lookup.mock.calls.map(([id]) => id)).toEqual(['1', '2', '3', '4', '5']);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
   it('getNodeNthDegreeIds', () => {
     expect(getNodeNthDegreeIds(graph, '1', 0)).toEqual(['1']);
     expect(getNodeNthDegreeIds(graph, '1', 1)).toEqual(['1', '1-2', '1-3', '2', '3']);

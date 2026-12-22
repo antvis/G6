@@ -1,7 +1,6 @@
 import type { Graph } from '../runtime/graph';
 import type { EdgeDirection, ElementType, ID } from '../types';
 import { idOf } from './id';
-import { bfs } from './traverse';
 
 /**
  * <zh/> 获取指定元素在 n 度关系内的所有元素的 ID
@@ -60,37 +59,26 @@ export function getNodeNthDegreeIds(
   degree: number,
   direction: EdgeDirection = 'both',
 ): ID[] {
-  const visitedNodes = new Set<ID>();
-  const visitedEdges = new Set<ID>();
+  const visitedNodes = new Set<ID>([startNodeId]);
   const relations = new Set<ID>();
-
-  bfs(
-    startNodeId,
-    (nodeId: ID, depth: number) => {
-      if (depth > degree) return;
+  let level = [startNodeId];
+  for (let depth = 0; level.length && depth <= degree; depth++) {
+    const next: ID[] = [];
+    for (const nodeId of level) {
       relations.add(nodeId);
+      if (depth === degree) continue;
 
-      graph.getRelatedEdgesData(nodeId, direction).forEach((edge) => {
-        const edgeId = idOf(edge);
-        if (!visitedEdges.has(edgeId) && depth < degree) {
-          relations.add(edgeId);
-          visitedEdges.add(edgeId);
+      for (const edge of graph.getRelatedEdgesData(nodeId, direction)) {
+        relations.add(idOf(edge));
+        const neighbor = edge.source === nodeId ? edge.target : edge.source;
+        if (!visitedNodes.has(neighbor)) {
+          visitedNodes.add(neighbor);
+          next.push(neighbor);
         }
-      });
-    },
-    (nodeId: ID) => {
-      return graph
-        .getRelatedEdgesData(nodeId, direction)
-        .map((edge) => (edge.source === nodeId ? edge.target : edge.source))
-        .filter((neighborNodeId) => {
-          if (!visitedNodes.has(neighborNodeId)) {
-            visitedNodes.add(neighborNodeId);
-            return true;
-          }
-          return false;
-        });
-    },
-  );
+      }
+    }
+    level = next;
+  }
 
   return Array.from(relations);
 }
