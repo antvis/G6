@@ -178,6 +178,26 @@ describe('transform map node size', () => {
     });
   });
 
+  it('uses the full domain of a large centrality map', async () => {
+    const values = new Map<string, number>();
+    for (let i = 1; i <= 200000; i++) values.set(`node-${i}`, 15);
+    values.set('node-1', 10);
+    values.set('node-200000', 20);
+
+    graph.updateTransform({
+      key: 'map-node-size',
+      centrality: () => values,
+      minSize: 10,
+      maxSize: 40,
+      scale: 'linear',
+    });
+    await graph.draw();
+
+    const sizes = nodeSizeMap(graph);
+    expect(sizes['node-1']).toEqual([10, 10, 10]);
+    expect(sizes['node-2']).toEqual([25, 25, 25]);
+  });
+
   it('sync to label size', async () => {
     graph.updateTransform({
       key: 'map-node-size',
