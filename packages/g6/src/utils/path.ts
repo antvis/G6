@@ -1,4 +1,5 @@
-import type { PathArray, PathCommand } from '@antv/util';
+import type { PathArray } from '@antv/util';
+import { path2Array } from '@antv/util';
 import type { Point } from '../types';
 
 /**
@@ -22,29 +23,6 @@ export function pointsToPath(points: Point[], isClose = true): PathArray {
   return path as PathArray;
 }
 
-const PATH_COMMANDS: Record<PathCommand, string[]> = {
-  M: ['x', 'y'],
-  m: ['dx', 'dy'],
-  H: ['x'],
-  h: ['dx'],
-  V: ['y'],
-  v: ['dy'],
-  L: ['x', 'y'],
-  l: ['dx', 'dy'],
-  Z: [],
-  z: [],
-  C: ['x1', 'y1', 'x2', 'y2', 'x', 'y'],
-  c: ['dx1', 'dy1', 'dx2', 'dy2', 'dx', 'dy'],
-  S: ['x2', 'y2', 'x', 'y'],
-  s: ['dx2', 'dy2', 'dx', 'dy'],
-  Q: ['x1', 'y1', 'x', 'y'],
-  q: ['dx1', 'dy1', 'dx', 'dy'],
-  T: ['x', 'y'],
-  t: ['dx', 'dy'],
-  A: ['rx', 'ry', 'rotation', 'large-arc', 'sweep', 'x', 'y'],
-  a: ['rx', 'ry', 'rotation', 'large-arc', 'sweep', 'dx', 'dy'],
-};
-
 /**
  * <zh/> 将路径字符串转换为路径段数组
  *
@@ -53,44 +31,15 @@ const PATH_COMMANDS: Record<PathCommand, string[]> = {
  * @returns <zh/> 路径段数组 | <en/> path segment array
  */
 export function parsePath(path: string): PathArray {
-  const items = path
-    .replace(/[\n\r]/g, '')
-    .replace(/-/g, ' -')
-    .replace(/(\d*\.)(\d+)(?=\.)/g, '$1$2 ')
-    .trim()
-    .split(/\s*,|\s+/);
-  const segments = [];
-  let currentCommand = '' as PathCommand;
-  let currentElement: Record<string, any> = {};
-  while (items.length > 0) {
-    let it = items.shift()!;
-    if (it in PATH_COMMANDS) {
-      currentCommand = it as PathCommand;
-    } else {
-      items.unshift(it);
-    }
-    currentElement = { type: currentCommand };
-    PATH_COMMANDS[currentCommand].forEach((prop) => {
-      it = items.shift()!; // TODO sanity check
-      currentElement[prop] = it;
-    });
-    if (currentCommand === 'M') {
-      currentCommand = 'L';
-    } else if (currentCommand === 'm') {
-      currentCommand = 'l';
-    }
-    const [type, ...values] = Object.values(currentElement);
-    segments.push([type, ...values.map(Number)]);
-  }
-  return segments as unknown as PathArray;
+  return path2Array(path);
 }
 
 /**
  * <zh/> 将路径转换为点数组
  *
  * <en/> Convert path to points array
- * @param path - <zh/> 路径数组 <en/> path array
- * @returns
+ * @param path - <zh/> 路径字符串或数组 | <en/> Path string or array
+ * @returns <zh/> 路径点数组 | <en/> Array of path points
  */
 export function pathToPoints(path: string | PathArray): Point[] {
   const points: Point[] = [];
