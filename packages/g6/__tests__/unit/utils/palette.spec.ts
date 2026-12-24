@@ -195,6 +195,20 @@ describe('palette', () => {
     });
   });
 
+  it('accepts numeric field callbacks for continuous palettes', () => {
+    const data = [
+      { id: 'a', data: { score: 10 } },
+      { id: 'b', data: { score: 30 } },
+    ];
+    const palette = parsePalette({
+      type: 'value',
+      field: (datum) => Number(datum.data?.score),
+      color: (ratio) => (ratio === 0 ? 'blue' : 'red'),
+    });
+
+    expect(assignColorByPalette(data, palette)).toEqual({ a: 'blue', b: 'red' });
+  });
+
   it('assignColorByPalette continuous with edges without id', () => {
     register('palette', 'custom-blues', (value) => `rgb(0, 0, ${(value * 255).toFixed(0)})`);
 
