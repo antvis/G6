@@ -8,6 +8,7 @@ import {
   isTreeLayout,
   layoutAdapter,
   layoutMapping2GraphData,
+  legacyLayoutAdapter,
 } from '@/src/utils/layout';
 import dagreData from '@@/dataset/dagre.json';
 import { AntVDagreLayout, D3ForceLayout, DagreLayout, type GraphEdge } from '@antv/layout';
@@ -287,6 +288,26 @@ describe('layout', () => {
       const emptyResult = await layout.execute({ ...data, edges: [] });
       expect(emptyResult.edges).toEqual([]);
     });
+  });
+
+  it('legacyLayoutAdapter passes zero preset positions to the layout', async () => {
+    let received: any[] = [];
+    class LegacyMockLayout {
+      public id = 'legacy-mock';
+
+      public async execute(model: any) {
+        received = model.getAllNodes().map((node: any) => node.data);
+        return { nodes: [], edges: [] };
+      }
+    }
+
+    const context = { model: { model: { hasTreeStructure: () => false } } } as any;
+    const AdaptiveLegacyLayout = legacyLayoutAdapter(LegacyMockLayout as any, context);
+    const layout = new AdaptiveLegacyLayout(context);
+
+    await layout.execute({ nodes: [{ id: 'node-1', style: { x: 0, y: 0, z: 0 } }] });
+
+    expect(received[0]).toMatchObject({ x: 0, y: 0, z: 0 });
   });
 
   it('layoutAdapter with onTick', async () => {
