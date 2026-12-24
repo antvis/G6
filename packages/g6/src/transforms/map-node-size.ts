@@ -1,4 +1,4 @@
-import { deepMix, pick } from '@antv/util';
+import { deepMix, max, min, pick } from '@antv/util';
 import type { RuntimeContext } from '../runtime/types';
 import type { GraphData, NodeData } from '../spec';
 import type { NodeStyle } from '../spec/element/node';
@@ -110,13 +110,9 @@ export class MapNodeSize extends BaseTransform<MapNodeSizeOptions> {
 
     const centralities = this.getCentralities(this.options.centrality);
 
-    // Spreading a large map into Math.min/max can exceed the engine's argument limit.
-    let minCentrality = centralities.size ? Infinity : 0;
-    let maxCentrality = centralities.size ? -Infinity : 0;
-    for (const value of centralities.values()) {
-      minCentrality = Math.min(minCentrality, value);
-      maxCentrality = Math.max(maxCentrality, value);
-    }
+    const values = Array.from(centralities.values());
+    const maxCentrality = values.length ? max(values) : 0;
+    const minCentrality = min(values) ?? 0;
     nodes.forEach((datum) => {
       const size = this.assignSizeByCentrality(
         centralities.get(idOf(datum)) || 0,
