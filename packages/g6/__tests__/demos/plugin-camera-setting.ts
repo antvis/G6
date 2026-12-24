@@ -1,8 +1,10 @@
 import data from '@@/dataset/cluster.json';
-import { CameraSetting, ExtensionCategory, Graph, register } from '@antv/g6';
+import { CameraSetting, ExtensionCategory, getExtension, Graph, register } from '@antv/g6';
 
 export const pluginCameraSetting: TestCase = async (context) => {
-  register(ExtensionCategory.PLUGIN, 'camera-setting', CameraSetting);
+  if (getExtension(ExtensionCategory.PLUGIN, 'camera-setting') !== CameraSetting) {
+    register(ExtensionCategory.PLUGIN, 'camera-setting', CameraSetting);
+  }
 
   const graph = new Graph({
     ...context,

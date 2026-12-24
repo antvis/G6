@@ -42,7 +42,7 @@ describe('plugin camera-setting', () => {
     graph.destroy();
   });
 
-  it.only('camera-setting perspective orbiting azimuth', async () => {
+  it('camera-setting perspective orbiting azimuth', async () => {
     const graph = await createDemoGraph(pluginCameraSetting);
     graph.updatePlugin({
       key: 'camera-setting',
