@@ -53,6 +53,41 @@ describe('relation', () => {
     }
   });
 
+  it('keeps parallel edges and visits shared neighbors once in a directed cycle', () => {
+    const cyclic = new Graph({
+      data: {
+        nodes: ['a', 'b', 'c', 'd'].map((id) => ({ id })),
+        edges: [
+          { id: 'loop', source: 'a', target: 'a' },
+          { id: 'ab1', source: 'a', target: 'b' },
+          { id: 'ab2', source: 'a', target: 'b' },
+          { id: 'ac', source: 'a', target: 'c' },
+          { id: 'ba', source: 'b', target: 'a' },
+          { id: 'bd', source: 'b', target: 'd' },
+          { id: 'cd', source: 'c', target: 'd' },
+        ],
+      },
+    });
+    try {
+      expect(getNodeNthDegreeIds(cyclic, 'a', 1, 'in')).toEqual(['a', 'loop', 'ba', 'b']);
+      expect(getNodeNthDegreeIds(cyclic, 'a', 2, 'out')).toEqual([
+        'a',
+        'loop',
+        'ab1',
+        'ab2',
+        'ac',
+        'b',
+        'ba',
+        'bd',
+        'c',
+        'cd',
+        'd',
+      ]);
+    } finally {
+      cyclic.destroy();
+    }
+  });
+
   it('getNodeNthDegreeIds', () => {
     expect(getNodeNthDegreeIds(graph, '1', 0)).toEqual(['1']);
     expect(getNodeNthDegreeIds(graph, '1', 1)).toEqual(['1', '1-2', '1-3', '2', '3']);
