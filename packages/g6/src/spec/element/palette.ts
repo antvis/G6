@@ -38,7 +38,7 @@ interface ContinuousPaletteOptions extends BasePaletteOptions {
    *
    * <en/> Value field
    */
-  field?: string | ((datum: ElementDatum) => string);
+  field?: string | ((datum: ElementDatum) => number);
 }
 
 export interface BasePaletteOptions {

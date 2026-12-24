@@ -118,6 +118,26 @@ describe('palette', () => {
     });
   });
 
+  it('assignColorByPalette discrete with a zero category', () => {
+    const data = [
+      { id: 'node-1', data: { category: 0 } },
+      { id: 'node-2', data: { category: 1 } },
+      { id: 'node-3', data: {} },
+    ];
+
+    expect(
+      assignColorByPalette(data, {
+        type: 'group',
+        color: ['#111111', '#222222', '#333333'],
+        field: 'category',
+      }),
+    ).toEqual({
+      'node-1': '#111111',
+      'node-2': '#222222',
+      'node-3': '#333333',
+    });
+  });
+
   it('assignColorByPalette continuous', () => {
     register('palette', 'custom-blues', (value) => `rgb(0, 0, ${(value * 255).toFixed(0)})`);
 
@@ -173,6 +193,20 @@ describe('palette', () => {
       'node-10': 'rgb(0, 0, 230)',
       'node-11': 'rgb(0, 0, 255)',
     });
+  });
+
+  it('accepts numeric field callbacks for continuous palettes', () => {
+    const data = [
+      { id: 'a', data: { score: 10 } },
+      { id: 'b', data: { score: 30 } },
+    ];
+    const palette = parsePalette({
+      type: 'value',
+      field: (datum) => Number(datum.data?.score),
+      color: (ratio) => (ratio === 0 ? 'blue' : 'red'),
+    });
+
+    expect(assignColorByPalette(data, palette)).toEqual({ a: 'blue', b: 'red' });
   });
 
   it('assignColorByPalette continuous with edges without id', () => {

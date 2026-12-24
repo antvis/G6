@@ -69,6 +69,32 @@ describe('shortcut', () => {
     expect(controlMinus).toHaveBeenCalledTimes(3);
   });
 
+  it.each([
+    ['A', 'a'],
+    ['a', 'A'],
+  ])('releases a letter when Shift changes its case from %s to %s', (down, up) => {
+    const localEmitter = new EventEmitter();
+    const localShortcut = new Shortcut(localEmitter);
+    const handler = jest.fn();
+    localShortcut.bind(['b'], handler);
+
+    try {
+      if (down === 'A') localEmitter.emit(CommonEvent.KEY_DOWN, { key: 'Shift' });
+      localEmitter.emit(CommonEvent.KEY_DOWN, { key: down });
+      if (down === 'a') localEmitter.emit(CommonEvent.KEY_DOWN, { key: 'Shift' });
+      expect(localShortcut.match(['shift', 'a'])).toBe(true);
+
+      if (up === 'a') localEmitter.emit(CommonEvent.KEY_UP, { key: 'Shift' });
+      localEmitter.emit(CommonEvent.KEY_UP, { key: up });
+      if (up === 'A') localEmitter.emit(CommonEvent.KEY_UP, { key: 'Shift' });
+      localEmitter.emit(CommonEvent.KEY_DOWN, { key: 'b' });
+      expect(handler).toHaveBeenCalledTimes(1);
+    } finally {
+      localShortcut.destroy();
+      localEmitter.off();
+    }
+  });
+
   it('wheel', () => {
     const wheel = jest.fn();
     shortcut.bind(['Control', 'wheel'], wheel);
