@@ -111,8 +111,8 @@ export class MapNodeSize extends BaseTransform<MapNodeSizeOptions> {
     const centralities = this.getCentralities(this.options.centrality);
 
     const values = Array.from(centralities.values());
-    const maxCentrality = values.length ? max(values) : 0;
-    const minCentrality = min(values) ?? 0;
+    const maxCentrality = centralities.size > 0 ? max(values) : 0;
+    const minCentrality = centralities.size > 0 ? min(values)! : 0;
     nodes.forEach((datum) => {
       const size = this.assignSizeByCentrality(
         centralities.get(idOf(datum)) || 0,
