@@ -12,11 +12,18 @@ import type {
 } from '../types';
 import type { Element } from '../types/element';
 import { getAnimationOptions } from '../utils/animation';
-import { getBBoxSize, getCombinedBBox, getExpandedBBox, isBBoxInside, isPointInBBox } from '../utils/bbox';
+import {
+  getBBoxSize,
+  getCombinedBBox,
+  getExpandedBBox,
+  getPointBBox,
+  isBBoxInside,
+  isPointInBBox,
+} from '../utils/bbox';
 import { AnimateEvent, ViewportEvent, emit } from '../utils/event';
 import { isPoint } from '../utils/is';
 import { parsePadding } from '../utils/padding';
-import { add, divide, subtract } from '../utils/vector';
+import { add, divide, multiply, rotate, subtract } from '../utils/vector';
 import type { RuntimeContext } from './types';
 
 export class ViewportController {
@@ -161,6 +168,39 @@ export class ViewportController {
     return clamp(mode === 'relative' ? currentZoom * scale : scale, ...zoomRange!);
   }
 
+  private zoomByOrigin(zoom: number, origin: Point) {
+    const { camera } = this;
+
+    if (this.getRotation() % 360 === 0) {
+      camera.setZoomByViewportPoint(zoom, origin as Vector2);
+      return;
+    }
+
+    // setZoomByViewportPoint 会得到不含旋转的相机矩阵，导致缩放中心和坐标转换与画面不一致，因此旋转时直接计算相机位置
+    // setZoomByViewportPoint leaves a camera matrix without the roll, so the zoom center and the coordinate conversion
+    // no longer match the picture. When rotated, move the camera directly to keep the canvas point under origin
+    const [x, y] = this.context.graph.getCanvasByViewport(origin);
+    const position = camera.getPosition() as Vector3;
+    const offset = multiply([x - position[0], y - position[1], 0], 1 - this.getZoom() / zoom);
+    const landmark = this.createLandmark({
+      position: add(position, offset),
+      focalPoint: add(camera.getFocalPoint() as Vector3, offset),
+      zoom,
+    });
+    camera.gotoLandmark(landmark, { duration: 0 });
+  }
+
+  /**
+   * <zh/> 将视口坐标系下的偏移量转换为平移量，平移沿画布坐标轴进行
+   *
+   * <en/> Convert an offset in the viewport to a translation, which is applied along the axes of the canvas
+   * @param offset - <zh/> 视口偏移量 | <en/> offset in the viewport
+   * @returns <zh/> 平移量 | <en/> translation
+   */
+  private getTranslateByViewportOffset(offset: Point): Point {
+    return rotate([offset[0], offset[1]], this.getRotation());
+  }
+
   private transformResolver?: () => void;
 
   public async transform(options: TransformOptions, animation?: ViewportAnimationEffectTiming): Promise<void> {
@@ -175,7 +215,7 @@ export class ViewportController {
     // 针对缩放操作，且不涉及平移、旋转、中心点、动画时，直接调用 setZoomByViewportPoint
     // For zoom operations, and no translation, rotation, center point, and animation involved, call setZoomByViewportPoint directly
     if (!rotate && scale && !translate && origin && !_animation) {
-      this.camera.setZoomByViewportPoint(this.getZoomOptions(options), origin as Vector2);
+      this.zoomByOrigin(this.getZoomOptions(options), origin);
       emit(graph, new ViewportEvent(GraphEvent.AFTER_TRANSFORM, options));
       return;
     }
@@ -240,9 +280,8 @@ export class ViewportController {
       {
         mode: 'relative',
         scale,
-        translate: add(
-          subtract(this.getCanvasCenter(), this.getBBoxInViewport(canvasBounds).center),
-          divide(this.paddingOffset, scale),
+        translate: this.getTranslateByViewportOffset(
+          add(subtract(this.getCanvasCenter(), bboxInViewPort.center), divide(this.paddingOffset, scale)),
         ),
       },
       _animation,
@@ -269,7 +308,8 @@ export class ViewportController {
     const center = this.context.graph.getViewportByCanvas(bbox.center);
     const position = options.position || this.getCanvasCenter();
     const delta = subtract(position, center);
-    await this.transform({ mode: 'relative', translate: add(delta, this.paddingOffset) }, options.animation);
+    const translate = this.getTranslateByViewportOffset(add(delta, this.paddingOffset));
+    await this.transform({ mode: 'relative', translate }, options.animation);
   }
 
   /**
@@ -282,12 +322,15 @@ export class ViewportController {
   public getBBoxInViewport(bbox: AABB) {
     const { min, max } = bbox;
     const { graph } = this.context;
-    const [x1, y1] = graph.getViewportByCanvas(min);
-    const [x2, y2] = graph.getViewportByCanvas(max);
-
-    const bboxInViewport = new AABB();
-    bboxInViewport.setMinMax([x1, y1, 0], [x2, y2, 0]);
-    return bboxInViewport;
+    // 画布旋转后，min 和 max 不再是视口中的左上角和右下角，因此需要转换四个角
+    // When the canvas is rotated, min and max are no longer the top left and bottom right in the viewport, so convert all corners
+    const corners: Point[] = [min, [max[0], min[1]], max, [min[0], max[1]]];
+    return getCombinedBBox(
+      corners.map((corner) => {
+        const [x, y] = graph.getViewportByCanvas(corner);
+        return getPointBBox([x, y, 0]);
+      }),
+    );
   }
 
   /**
