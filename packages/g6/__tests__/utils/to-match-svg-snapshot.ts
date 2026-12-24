@@ -3,7 +3,7 @@ import type { CanvasLayer } from '@/src/types';
 import type { Canvas, IAnimation } from '@antv/g';
 import chalk from 'chalk';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { join, relative } from 'path';
 import { optimize } from 'svgo';
 import { serializeToString } from 'xmlserializer';
 import { getSnapshotDir } from './dir';
@@ -14,6 +14,7 @@ const format = (svg: SVGElement) => {
     js2svg: {
       pretty: true,
       indent: 2,
+      eol: 'lf',
     },
     plugins: [
       'cleanupIds',
@@ -118,7 +119,7 @@ export async function toMatchSVGSnapshot(
         encoding: 'utf8',
         flag: 'r',
       });
-      if (actual === expected) {
+      if (actual === expected.replace(/\r\n/g, '\n')) {
         if (existsSync(actualPath)) unlinkSync(actualPath);
         return {
           message: () => `match ${namePath}`,
@@ -129,7 +130,7 @@ export async function toMatchSVGSnapshot(
       // Perverse actual file.
       if (actual) writeFileSync(actualPath, actual);
 
-      const formatPath = (p: string) => p.split('/g6/')[1];
+      const formatPath = (p: string) => relative(process.cwd(), p);
       return {
         message: () =>
           `mismatch: \n expected: ${chalk.green(formatPath(expectedPath))}\n received: ${chalk.red(formatPath(actualPath))}`,
