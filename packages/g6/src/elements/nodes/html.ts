@@ -145,12 +145,25 @@ export class HTML extends BaseNode<HTMLStyleProps> {
 
     normalizedEvents.forEach((normalizedEvent) => {
       const event = this.bootstrapEvent(this.rootPointerEvent, normalizedEvent, iCanvas, nativeEvent);
-      // 当点击到 html 元素时，避免触发 pointerupoutside 事件
-      // When clicking on the html element, avoid triggering the pointerupoutside event
-      set(canvas.context.eventService, 'mappingTable.pointerupoutside', []);
+      this.ignorePointerUpOutsideOnHTML();
       canvas.context.eventService.mapEvent(event);
     });
   };
+
+  /**
+   * <zh/> html 元素不在 canvas 元素内，在其上松开指针也会触发 pointerupoutside，导致无法触发 click 事件，因此仅忽略这种情况
+   *
+   * <en/> The html element is not inside the canvas element, so releasing the pointer on it also triggers pointerupoutside and the click event is lost. Ignore only this case
+   */
+  private ignorePointerUpOutsideOnHTML() {
+    const { eventService } = this;
+    const fn = (event: FederatedPointerEvent) => {
+      const path = event.nativeEvent.composedPath() as HTMLElement[];
+      if (path.some((element) => eventService.nativeHTMLMap.has(element))) return;
+      eventService.onPointerUpOutside(event);
+    };
+    set(eventService, 'mappingTable.pointerupoutside', [{ fn, priority: 0 }]);
+  }
 
   private normalizeToPointerEvent(event: PointerEvent, canvas: ICanvas): PointerEvent[] {
     const normalizedEvents = [];
