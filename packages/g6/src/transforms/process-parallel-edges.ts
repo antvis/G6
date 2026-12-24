@@ -143,50 +143,46 @@ export class ProcessParallelEdges extends BaseTransform<ProcessParallelEdgesOpti
     nodesToUpdate.forEach(addRelatedEdges);
     combosToUpdate.forEach(addRelatedEdges);
 
-    const pushParallelEdges = (edge: EdgeData) => {
-      // 获取已被标记删除的边ID集合
-      // Get the set of edge IDs that have been marked for removal
-      const removedEdgeIds = new Set(input.remove.edges.keys());
+    // 自身及其平行边会受到影响的边 | Edges that affect themselves and their parallel edges
+    const changedEdges: EdgeData[] = [...edgesToRemove.values(), ...edgesToAdd.values()];
 
+    if (edgesToUpdate.size) {
+      const changes = groupByChangeType(reduceDataChanges(model.getChanges())).update.edges;
+      const originalEdges = new Map(changes.map((e) => [idOf(e.value), e.original]));
+      edgesToUpdate.forEach((edge) => {
+        changedEdges.push(edge);
+        // 当边的端点发生变化时，将原始边及其平行边一并添加到更新列表 | Add the original edge and its parallel edges to the update list when the endpoints of the edge change
+        const originalEdge = originalEdges.get(idOf(edge));
+        if (originalEdge) changedEdges.push(originalEdge);
+      });
+    }
+
+    if (changedEdges.length) {
       // 过滤掉已删除的边，避免重定向后重新添加（修复combo收起时内部边变成loop边的问题）
       // Filter out removed edges to prevent them from being re-added after redirection (fixes the issue where internal edges become loop edges when combo collapses)
       const validEdgeData = model
         .getEdgeData()
-        .filter((edge) => !removedEdgeIds.has(idOf(edge)))
+        .filter((edge) => !edgesToRemove.has(idOf(edge)))
         .map((edge) => getEdgeEndsContext(model, edge));
 
-      // 查找平行边并添加到处理列表，确保只处理有效的边
-      // Find parallel edges and add them to the processing list, ensuring only valid edges are processed
-      getParallelEdges(edge, validEdgeData, true).forEach((e) => {
-        const id = idOf(e);
-        if (!edges.has(id)) edges.set(id, e);
-      });
-    };
-
-    if (edgesToRemove.size) edgesToRemove.forEach(pushParallelEdges);
-
-    if (edgesToAdd.size) edgesToAdd.forEach(pushParallelEdges);
-
-    if (edgesToUpdate.size) {
-      const changes = groupByChangeType(reduceDataChanges(model.getChanges())).update.edges;
-      edgesToUpdate.forEach((edge) => {
-        pushParallelEdges(edge);
-        // 当边的端点发生变化时，将原始边及其平行边一并添加到更新列表 | Add the original edge and its parallel edges to the update list when the endpoints of the edge change
-        const originalEdge = changes.find((e) => idOf(e.value) === idOf(edge))?.original;
-        if (originalEdge && !isParallelEdges(edge, originalEdge)) {
-          pushParallelEdges(originalEdge);
-        }
+      // 查找平行边并添加到处理列表，确保只处理有效的边。getEdgeEndsContext 会修改边的样式，因此需在其之后分组
+      // Find parallel edges and add them to the processing list, ensuring only valid edges are processed. Group after getEdgeEndsContext, as it writes the ends to the edge style
+      const { find } = groupByActualEnds(changedEdges);
+      validEdgeData.forEach((edge) => {
+        const id = idOf(edge);
+        if (!edges.has(id) && find(edge)) edges.set(id, edge);
       });
     }
 
     if (!isEmpty(this.options.edges)) {
-      edges.forEach((_: EdgeData, id: ID) => !this.options.edges.includes(id) && edges.delete(id));
+      const edgesToHandle = new Set<ID>(this.options.edges);
+      edges.forEach((_: EdgeData, id: ID) => !edgesToHandle.has(id) && edges.delete(id));
     }
 
     // 按照用户指定的顺序排序，防止捆绑时的抖动
     // Sort by user-set order to prevent jitter during bundling
     const edgeIds = model.getEdgeData().map(idOf);
-    return new Map([...edges].sort((a, b) => edgeIds.indexOf(a[0]) - edgeIds.indexOf(b[0])));
+    return new Map(edgeIds.filter((id) => edges.has(id)).map((id) => [id, edges.get(id)!]));
   };
 
   protected applyBundlingStyle = (input: DrawData, edges: Map<ID, EdgeData>, distance: number) => {
@@ -310,6 +306,39 @@ export class ProcessParallelEdges extends BaseTransform<ProcessParallelEdgesOpti
 }
 
 /**
+ * <zh/> 按照实际端点（不区分方向）对边进行分组，分组规则与 isParallelEdges 一致
+ *
+ * <en/> Group edges by their actual ends regardless of direction, consistent with isParallelEdges
+ * @param edges - <zh/> 边集合 | <en/> Edges
+ * @returns <zh/> 按首次出现顺序排列的分组，以及查找某条边所属分组的方法 | <en/> Groups in order of first appearance, and a method to find the group an edge belongs to
+ */
+const groupByActualEnds = (edges: Iterable<EdgeData>) => {
+  const groups: EdgeData[][] = [];
+  // 使用嵌套 Map 而非拼接字符串，避免 ID 中包含分隔符时发生冲突 | Nested maps instead of joined strings, so that IDs containing the separator do not collide
+  const groupMap = new Map<ID | undefined, Map<ID | undefined, EdgeData[]>>();
+
+  const find = (edge: EdgeData) => {
+    const { sourceNode, targetNode } = edge.style || {};
+    return groupMap.get(sourceNode)?.get(targetNode) ?? groupMap.get(targetNode)?.get(sourceNode);
+  };
+
+  for (const edge of edges) {
+    const group = find(edge);
+    if (group) {
+      group.push(edge);
+      continue;
+    }
+    const { sourceNode, targetNode } = edge.style || {};
+    const newGroup = [edge];
+    groups.push(newGroup);
+    if (!groupMap.has(sourceNode)) groupMap.set(sourceNode, new Map());
+    groupMap.get(sourceNode)!.set(targetNode, newGroup);
+  }
+
+  return { groups, find };
+};
+
+/**
  * <zh/> 优化的按照端点分组方法，时间复杂度O(n)
  *
  * <en/> Optimized method to group by endpoints, time complexity O(n)
@@ -318,50 +347,23 @@ export class ProcessParallelEdges extends BaseTransform<ProcessParallelEdgesOpti
  */
 export const groupByEndpoints = (edges: Map<ID, EdgeData>) => {
   const edgeMap = new Map<string, EdgeData[]>();
-  const processedEdgesSet = new Set<ID>();
   const reverses: Record<string, boolean> = {};
-  const includedEdgesInGroup = new Map<string, Set<ID>>();
 
-  for (const [id, edge] of edges) {
-    if (processedEdgesSet.has(id)) continue;
-
-    const { source, target } = edge;
+  groupByActualEnds(edges.values()).groups.forEach((parallelEdges) => {
+    const { source, target } = parallelEdges[0];
     const sourceTarget = `${source}-${target}`;
 
-    if (!edgeMap.has(sourceTarget)) {
-      edgeMap.set(sourceTarget, []);
-      includedEdgesInGroup.set(sourceTarget, new Set<ID>());
-    }
+    // 实际端点不同的分组可能具有相同的 key，此时依次追加 | Groups with different actual ends may share a key, in which case they are appended in turn
+    if (!edgeMap.has(sourceTarget)) edgeMap.set(sourceTarget, []);
+    const groupEdges = edgeMap.get(sourceTarget)!;
 
-    const sourceTargetEdges = edgeMap.get(sourceTarget);
-    const includedEdges = includedEdgesInGroup.get(sourceTarget);
-
-    if (sourceTargetEdges && includedEdges && !includedEdges.has(id)) {
-      sourceTargetEdges.push(edge);
-      includedEdges.add(id);
-      processedEdgesSet.add(id);
-    }
-
-    for (const [otherId, sedge] of edges) {
-      if (processedEdgesSet.has(otherId) || otherId === id) continue;
-
-      if (isParallelEdges(edge, sedge)) {
-        const groupEdges = edgeMap.get(sourceTarget);
-        const includedGroupEdges = includedEdgesInGroup.get(sourceTarget);
-
-        if (groupEdges && includedGroupEdges && !includedGroupEdges.has(otherId)) {
-          groupEdges.push(sedge);
-          includedGroupEdges.add(otherId);
-
-          if (source === sedge.target && target === sedge.source) {
-            reverses[`${sedge.source}|${sedge.target}|${groupEdges.length - 1}`] = true;
-          }
-
-          processedEdgesSet.add(otherId);
-        }
+    parallelEdges.forEach((edge, i) => {
+      groupEdges.push(edge);
+      if (i !== 0 && source === edge.target && target === edge.source) {
+        reverses[`${edge.source}|${edge.target}|${groupEdges.length - 1}`] = true;
       }
-    }
-  }
+    });
+  });
 
   return { edgeMap, reverses };
 };
