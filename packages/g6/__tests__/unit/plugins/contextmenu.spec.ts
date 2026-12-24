@@ -1,4 +1,3 @@
-import type { Contextmenu } from '@/src';
 import { NodeEvent } from '@/src';
 import { pluginContextmenu } from '@@/demos';
 import { createDemoGraph, sleep } from '@@/utils';
@@ -10,6 +9,7 @@ describe('plugin contextmenu', () => {
     graph.updatePlugin({ key: 'contextmenu', onClick });
 
     const container = graph.getCanvas().getContainer()!;
+    document.body.appendChild(container);
 
     const el = container.querySelector('.g6-contextmenu') as HTMLDivElement;
 
@@ -36,10 +36,7 @@ describe('plugin contextmenu', () => {
     expect(el.querySelector('.g6-contextmenu-ul')).toBeTruthy();
     expect(el.querySelectorAll('.g6-contextmenu-li').length).toBe(2);
 
-    const instance = graph.getPluginInstance<Contextmenu>('contextmenu');
-
-    // @ts-expect-error private method
-    instance.onMenuItemClick({ target: el.querySelector('.g6-contextmenu-li') });
+    el.querySelector<HTMLElement>('.g6-contextmenu-li')!.click();
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(container.querySelector<HTMLDivElement>('.g6-contextmenu')!.style.display).toBe('none');
 
@@ -47,7 +44,14 @@ describe('plugin contextmenu', () => {
 
     await sleep(100);
     expect(container.querySelector<HTMLDivElement>('.g6-contextmenu')!.style.display).toBe('block');
-    document.body.click();
-    expect(container.querySelector<HTMLDivElement>('.g6-contextmenu')!.style.display).toBe('none');
+    // Clicking another menu should only dismiss this one.
+    const otherMenu = document.body.appendChild(el.cloneNode(true) as HTMLElement);
+    otherMenu.querySelector<HTMLElement>('.g6-contextmenu-li')!.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(el.style.display).toBe('none');
+
+    otherMenu.remove();
+    graph.destroy();
+    container.remove();
   });
 });
