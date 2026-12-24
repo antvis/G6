@@ -1,13 +1,14 @@
 import { createGraph } from '@@/utils';
 
 describe('bugs:continuous-invoke', () => {
-  it('continuous invoke', () => {
+  it('continuous invoke', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
     const graph = createGraph({});
-    const fn = jest.fn(async () => {
-      graph.destroy();
-      await graph.render();
-    });
 
-    expect(fn).rejects.toThrow();
+    graph.destroy();
+    await expect(graph.render()).resolves.toBeUndefined();
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('The graph instance has been destroyed'));
+
+    consoleError.mockRestore();
   });
 });
