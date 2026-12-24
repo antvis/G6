@@ -140,7 +140,7 @@ export class History extends BasePlugin<HistoryOptions> {
   public undoAndCancel() {
     const cmd = this.undoStack.pop();
     if (cmd) {
-      this.executeCommand(cmd, false);
+      this.executeCommand(cmd);
       this.redoStack = [];
       this.notify(HistoryEvent.CANCEL, cmd);
     }
