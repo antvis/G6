@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime.BLXQ4ufn.js";import{t}from"./client.DjKCBAZB.js";var{createRoot:n,hydrateRoot:e,version:i}=r(t()).default;export{n as createRoot,e as hydrateRoot,i as version};
