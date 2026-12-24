@@ -10,6 +10,20 @@ const tree: HierarchyStructure<{ value: number }> = {
 };
 
 describe('traverse', () => {
+  it('preserves the initial depth and postorder on a deep branch', () => {
+    const result: number[] = [];
+    dfs<number>(
+      0,
+      (_, depth) => result.push(depth),
+      (i) => (i < 20000 ? [i + 1] : undefined),
+      'BT',
+      7,
+    );
+    expect(result).toHaveLength(20001);
+    expect(result[0]).toBe(20007);
+    expect(result[20000]).toBe(7);
+  });
+
   it('dfs TB', () => {
     const result: number[] = [];
 
@@ -70,17 +84,20 @@ describe('traverse', () => {
     expect(result).toEqual({ 1: 0, 2: 1, 3: 2, 4: 3, 5: 1, 6: 2 });
   });
 
-  it('bfs', () => {
-    const result: Record<number, number> = {};
-
+  it('visits each breadth-first level in sibling order', () => {
+    const visits: [number, number][] = [];
     bfs(
       tree,
-      (node, depth) => {
-        result[node.value] = depth;
-      },
+      (node, depth) => visits.push([node.value, depth]),
       (node) => node.children,
     );
-
-    expect(result).toEqual({ 1: 0, 2: 1, 5: 1, 3: 2, 6: 2, 4: 3 });
+    expect(visits).toEqual([
+      [1, 0],
+      [2, 1],
+      [5, 1],
+      [3, 2],
+      [6, 2],
+      [4, 3],
+    ]);
   });
 });

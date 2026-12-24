@@ -19,17 +19,23 @@ export function dfs<N>(
   mode: 'BT' | 'TB',
   depth: number = 0,
 ) {
-  if (mode === 'TB') visitor(node, depth);
-
-  const children = navigator(node);
-
-  if (children) {
-    for (const child of children) {
-      dfs(child, visitor, navigator, mode, depth + 1);
-    }
+  // Keep a cursor per ancestor so siblings are visited in their original order.
+  const stack: { node: N; children: N[]; next: number }[] = [];
+  function enter(current: N) {
+    if (mode === 'TB') visitor(current, depth + stack.length);
+    stack.push({ node: current, children: navigator(current) ?? [], next: 0 });
   }
 
-  if (mode === 'BT') visitor(node, depth);
+  enter(node);
+  while (stack.length) {
+    const frame = stack[stack.length - 1];
+    if (frame.next < frame.children.length) {
+      enter(frame.children[frame.next++]);
+    } else {
+      stack.pop();
+      if (mode === 'BT') visitor(frame.node, depth + stack.length);
+    }
+  }
 }
 
 /**
@@ -41,19 +47,17 @@ export function dfs<N>(
  * @param navigator - <zh/> 获取子节点函数 | <en/> get children function
  */
 export function bfs<N>(node: N, visitor: (node: N, depth: number) => void, navigator: (node: N) => N[] | undefined) {
-  const queue: [N, number][] = [[node, 0]];
-
-  while (queue.length) {
-    const [current, depth] = queue.shift()!;
-
-    visitor(current, depth);
-
-    const children = navigator(current);
-
-    if (children) {
-      for (const child of children) {
-        queue.push([child, depth + 1]);
-      }
+  let level = [node];
+  let depth = 0;
+  while (level.length) {
+    const next: N[] = [];
+    for (const current of level) {
+      visitor(current, depth);
+      const children = navigator(current);
+      if (!children) continue;
+      for (const child of children) next.push(child);
     }
+    level = next;
+    depth++;
   }
 }
