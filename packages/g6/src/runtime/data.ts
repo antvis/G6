@@ -639,6 +639,15 @@ export class DataController {
         const originalNode = toG6Data(model.getNode(id));
         if (isElementDataEqual(originalNode, modifiedNode)) return;
 
+        // Detach omitted children before applying the batch's new parent links.
+        if (this.enableUpdateNodeLikeHierarchy && modifiedNode.children && model.hasTreeStructure(TREE_KEY)) {
+          const nextChildren = new Set(modifiedNode.children);
+          model.getChildren(id, TREE_KEY).forEach((child) => {
+            const childId = idOf(toG6Data(child));
+            if (!nextChildren.has(childId)) this.setParent(childId, undefined, TREE_KEY);
+          });
+        }
+
         const value = mergeElementsData(originalNode, modifiedNode);
         this.pushChange({ value, original: originalNode, type: ChangeType.NodeUpdated });
         model.mergeNodeData(id, value);
