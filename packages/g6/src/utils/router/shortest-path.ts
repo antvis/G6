@@ -261,7 +261,7 @@ export function aStarSearch(
   const startPoint = toVector2(sourceNode.getCenter());
   const endPoint = toVector2(targetNode.getCenter());
 
-  const options = Object.assign(defaultCfg, config) as Required<ShortestPathRouterOptions>;
+  const options = { ...defaultCfg, ...config } as Required<ShortestPathRouterOptions>;
 
   const { gridSize } = options;
 

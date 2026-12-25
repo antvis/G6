@@ -47,7 +47,7 @@ export function orth(
   controlPoints: Point[],
   options: OrthRouterOptions,
 ) {
-  const { padding } = Object.assign(defaultOptions, options);
+  const { padding } = { ...defaultOptions, ...options };
 
   const sourceBBox = getNodeBBox(sourceNode, padding);
   const targetBBox = getNodeBBox(targetNode, padding);
