@@ -158,15 +158,15 @@ export const createAdjacencyMatrix = (graphData: GraphData, directed?: boolean):
     .fill(null)
     .map(() => Array(nodes.length).fill(0));
 
+  const nodeIndex = new Map(nodes.map((node, index) => [idOf(node), index]));
   edges.forEach(({ source, target }) => {
-    const uIndex = nodes.findIndex((node) => idOf(node) === source);
-    const vIndex = nodes.findIndex((node) => idOf(node) === target);
-    if (directed) {
-      matrix[uIndex][vIndex] = 1;
-    } else {
-      matrix[uIndex][vIndex] = 1;
-      matrix[vIndex][uIndex] = 1;
-    }
+    const uIndex = nodeIndex.get(source);
+    const vIndex = nodeIndex.get(target);
+    // Edges may also connect combos, which have no row or column in this matrix.
+    if (uIndex === undefined || vIndex === undefined) return;
+
+    matrix[uIndex][vIndex] = 1;
+    if (!directed) matrix[vIndex][uIndex] = 1;
   });
 
   return matrix;
