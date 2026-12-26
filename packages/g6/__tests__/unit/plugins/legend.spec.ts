@@ -1,6 +1,6 @@
 import { Legend } from '@/src/plugins/legend';
 import { pluginLegend } from '@@/demos';
-import { createDemoGraph } from '@@/utils';
+import { createDemoGraph, createGraph } from '@@/utils';
 
 const mockEvent: any = {
   __data__: {
@@ -62,6 +62,26 @@ describe('plugin legend', () => {
     await expect(graph).toMatchSnapshot(__filename, 'mouseenter');
     legend.mouseleave(mockEvent);
     await expect(graph).toMatchSnapshot(__filename, 'mouseleave');
+    graph.destroy();
+  });
+
+  it('non-string values', async () => {
+    const values = [0, 1, 0, true, 'a', ' ', null, undefined];
+    const graph = createGraph({
+      animation: false,
+      data: { nodes: values.map((cluster, index) => ({ id: `node-${index}`, data: { cluster } })) },
+      plugins: [{ key: 'legend', type: 'legend', nodeField: 'cluster', trigger: 'click' }],
+    });
+    await graph.render();
+
+    const legend = graph.getPluginInstance<Legend>('legend');
+    const items = legend['category']!.attributes.data as { id: string; label: string }[];
+    expect(items.map(({ label }) => label).sort()).toEqual(['0', '1', 'a', 'true']);
+
+    const { id, label } = items.find(({ label }) => label === '0')!;
+    legend.click({ __data__: { id, style: { labelText: label } } } as any);
+    expect(graph.getElementDataByState('node', 'selected').map((node) => node.id)).toEqual(['node-0', 'node-2']);
+
     graph.destroy();
   });
 });
