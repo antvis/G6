@@ -91,36 +91,9 @@
         </g>
         <g fill="none">
           <g>
-            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M167.5 210c0 50-13.25 50-13.25 94" class="key"/>
-            <path fill="none" stroke="transparent" stroke-width="3" d="M167.5 210c0 50-132.5 50-132.5 94" class="key"/>
-            <g transform="matrix(0 -1 1 0 154.25 304)">
-              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
-            </g>
-          </g>
-        </g>
-        <g fill="none">
-          <g>
-            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M270 210c0 50-115.75 50-115.75 94" class="key"/>
-            <path fill="none" stroke="transparent" stroke-width="3" d="M270 210c0 50-235 50-235 94" class="key"/>
-            <g transform="matrix(0 -1 1 0 154.25 304)">
-              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
-            </g>
-          </g>
-        </g>
-        <g fill="none">
-          <g>
             <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M513.75 210c0 50 0 50 0 94" class="key"/>
             <path fill="none" stroke="transparent" stroke-width="3" d="M513.75 210c0 50 0 50 0 94" class="key"/>
             <g transform="matrix(0 -1 1 0 513.75 304)">
-              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
-            </g>
-          </g>
-        </g>
-        <g fill="none">
-          <g>
-            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M167.5 210c0 50 61.75 50 61.75 94" class="key"/>
-            <path fill="none" stroke="transparent" stroke-width="3" d="M167.5 210c0 50-57.5 50-57.5 94" class="key"/>
-            <g transform="matrix(0 -1 1 0 229.25 304)">
               <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
             </g>
           </g>
@@ -139,15 +112,6 @@
             <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M270 210c0 50 105 50 105 94" class="key"/>
             <path fill="none" stroke="transparent" stroke-width="3" d="M270 210c0 50 105 50 105 94" class="key"/>
             <g transform="matrix(0 -1 1 0 375 304)">
-              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
-            </g>
-          </g>
-        </g>
-        <g fill="none">
-          <g>
-            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M270 210c0 50 34.25 50 34.25 94" class="key"/>
-            <path fill="none" stroke="transparent" stroke-width="3" d="M270 210c0 50-85 50-85 94" class="key"/>
-            <g transform="matrix(0 -1 1 0 304.25 304)">
               <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
             </g>
           </g>
@@ -227,6 +191,42 @@
           <g fill="none" class="label" transform="matrix(1 0 0 1 0 25)">
             <g>
               <text fill="rgba(0,0,0,1)" class="text" dominant-baseline="central" dx=".5" dy="11.5" font-family="system-ui, sans-serif" font-size="12" font-weight="400" paint-order="stroke" style="transform:translate(0px, 0px);" text-anchor="middle">A</text>
+            </g>
+          </g>
+        </g>
+        <g fill="none">
+          <g>
+            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M167.5 210c0 50-13.25 50-13.25 94" class="key"/>
+            <path fill="none" stroke="transparent" stroke-width="3" d="M167.5 210c0 50-132.5 50-132.5 94" class="key"/>
+            <g transform="matrix(0 -1 1 0 154.25 304)">
+              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
+            </g>
+          </g>
+        </g>
+        <g fill="none">
+          <g>
+            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M270 210c0 50-115.75 50-115.75 94" class="key"/>
+            <path fill="none" stroke="transparent" stroke-width="3" d="M270 210c0 50-235 50-235 94" class="key"/>
+            <g transform="matrix(0 -1 1 0 154.25 304)">
+              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
+            </g>
+          </g>
+        </g>
+        <g fill="none">
+          <g>
+            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M167.5 210c0 50 61.75 50 61.75 94" class="key"/>
+            <path fill="none" stroke="transparent" stroke-width="3" d="M167.5 210c0 50-57.5 50-57.5 94" class="key"/>
+            <g transform="matrix(0 -1 1 0 229.25 304)">
+              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
+            </g>
+          </g>
+        </g>
+        <g fill="none">
+          <g>
+            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="M270 210c0 50 34.25 50 34.25 94" class="key"/>
+            <path fill="none" stroke="transparent" stroke-width="3" d="M270 210c0 50-85 50-85 94" class="key"/>
+            <g transform="matrix(0 -1 1 0 304.25 304)">
+              <path fill="rgba(153,173,209,1)" stroke="rgba(153,173,209,1)" stroke-dasharray="0,0" stroke-linejoin="round" stroke-width="1" d="m-5 0 10-5-2 5 2 5Z"/>
             </g>
           </g>
         </g>
