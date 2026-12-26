@@ -50,7 +50,7 @@ export class OptimizeViewportTransform extends BaseBehavior<OptimizeViewportTran
     shapes: (type: ElementType) => type === 'node',
   };
 
-  private hiddenShapes: DisplayObject[] = [];
+  private readonly previouslyHidden = new Set<DisplayObject>();
 
   private isVisible: boolean = true;
 
@@ -65,13 +65,26 @@ export class OptimizeViewportTransform extends BaseBehavior<OptimizeViewportTran
     filter?: (shape: DisplayObject) => boolean,
   ) => {
     elements.filter(Boolean).forEach((element) => {
-      if (visibility === 'hidden' && !element.isVisible()) {
-        this.hiddenShapes.push(element);
-      } else if (visibility === 'visible' && this.hiddenShapes.includes(element)) {
-        this.hiddenShapes.splice(this.hiddenShapes.indexOf(element), 1);
-      } else {
-        setVisibility(element, visibility, filter);
+      if (visibility === 'visible') {
+        if (!this.previouslyHidden.has(element)) {
+          setVisibility(element, visibility, (shape) => !this.previouslyHidden.has(shape));
+        }
+        return;
       }
+
+      if (!element.isVisible()) {
+        this.previouslyHidden.add(element);
+        return;
+      }
+
+      // A visible element can contain hidden labels or ports, even when the filter keeps them.
+      setVisibility(element, visibility, (shape) => {
+        if (shape.style.visibility === 'hidden') {
+          this.previouslyHidden.add(shape);
+          return false;
+        }
+        return !filter || filter(shape);
+      });
     });
   };
 
@@ -102,6 +115,7 @@ export class OptimizeViewportTransform extends BaseBehavior<OptimizeViewportTran
     this.setElementsVisibility(element!.getNodes(), 'visible');
     this.setElementsVisibility(element!.getEdges(), 'visible');
     this.setElementsVisibility(element!.getCombos(), 'visible');
+    this.previouslyHidden.clear();
     this.isVisible = true;
   }, this.options.debounce);
 
