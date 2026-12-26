@@ -91,6 +91,27 @@ describe('bug: api-front-element-combo-edges', () => {
     }
   });
 
+  it('an edge that is brought to front together with the combo is not kept behind', async () => {
+    await graph.frontElement(['behind', 'combo-1']);
+    expect(graph.getElementZIndex('behind')).toBe(graph.getElementZIndex('combo-1'));
+  });
+
+  it('an edge between two combos rises with the one that rises more', async () => {
+    await graph.setElementZIndex('combo-1', 5);
+    await graph.frontElement(['combo-2', 'combo-1']);
+    expect(graph.getElementZIndex('between')).toBe(graph.getElementZIndex('combo-2'));
+  });
+
+  it('edges are not lowered if the outer combo is lowered', async () => {
+    graph.addComboData([{ id: 'outer', style: { zIndex: 10 } }]);
+    graph.updateComboData([{ id: 'combo-1', combo: 'outer' }]);
+    await graph.setElementZIndex({ outer: 10, 'combo-1': 0 });
+
+    await graph.frontElement('combo-1');
+    expect(graph.getElementZIndex('outer')).toBeLessThan(10);
+    expect(graph.getElementZIndex('external')).toBe(0);
+  });
+
   it('drag a combo', () => {
     graph.emit(ComboEvent.DRAG_START, { target: { id: 'combo-1' }, targetType: 'combo' });
     graph.emit(ComboEvent.DRAG, { dx: 10, dy: 10 });
