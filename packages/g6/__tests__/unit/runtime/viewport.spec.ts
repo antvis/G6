@@ -123,6 +123,34 @@ describe('ViewportController', () => {
   });
 });
 
+describe('Viewport zoom with origin and animation', () => {
+  let graph: Graph;
+
+  beforeAll(async () => {
+    graph = await createDemoGraph(controllerViewport, { animation: true });
+  });
+
+  afterAll(() => {
+    graph.destroy();
+  });
+
+  it.each([
+    ['without animation', false],
+    ['with animation', { duration: 100 }],
+  ])('keeps the point under the origin in place %s', async (_, animation) => {
+    const origin: [number, number] = [100, 150];
+    const point = [...graph.getCanvasByViewport(origin)];
+
+    await graph.zoomBy(2, animation, origin);
+    expect(graph.getZoom()).toBeCloseTo(2);
+    expect(graph.getCanvasByViewport(origin)).toBeCloseTo(point);
+
+    await graph.zoomTo(1, animation, origin);
+    expect(graph.getZoom()).toBeCloseTo(1);
+    expect(graph.getCanvasByViewport(origin)).toBeCloseTo(point);
+  });
+});
+
 describe('Viewport Fit without Animation', () => {
   let graph: Graph;
 
