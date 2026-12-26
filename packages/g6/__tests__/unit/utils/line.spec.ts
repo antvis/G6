@@ -28,6 +28,22 @@ describe('line', () => {
     ).toEqual(false);
   });
 
+  it('keeps an intersection at the endpoint of the second segment', () => {
+    // Reconstructing x from t = 7/25 gives 7.000000000000001.
+    const intersection = getLinesIntersection(
+      [
+        [0, 0],
+        [25, 25],
+      ],
+      [
+        [7, 7],
+        [6, 8],
+      ],
+    );
+    expect(intersection?.[0]).toBeCloseTo(7);
+    expect(intersection?.[1]).toBeCloseTo(7);
+  });
+
   it('getLinesIntersection', () => {
     expect(
       getLinesIntersection(
