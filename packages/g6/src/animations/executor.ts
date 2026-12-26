@@ -90,6 +90,6 @@ export const executor: AnimationExecutor = (element, keyframes, options) => {
 
   return createAnimationsProxy(
     result,
-    subResults.filter((result) => result !== result),
+    subResults.filter((animation) => animation !== result),
   );
 };
