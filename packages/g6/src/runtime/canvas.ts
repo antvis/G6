@@ -296,21 +296,19 @@ export class Canvas {
 
     await offscreenCanvas.ready;
 
-    offscreenCanvas.appendChild(this.getLayer('background').getRoot().cloneNode(true));
-    offscreenCanvas.appendChild(this.getRoot().cloneNode(true));
-
-    // Handle label canvas
-    const label = this.getLayer('label').getRoot().cloneNode(true);
-    const originCanvasPosition = offscreenCanvas.viewport2Canvas({ x: 0, y: 0 });
-    const currentCanvasPosition = this.getCanvasByViewport([0, 0]);
-    label.translate([
-      currentCanvasPosition[0] - originCanvasPosition.x,
-      currentCanvasPosition[1] - originCanvasPosition.y,
-    ]);
-    label.scale(1 / this.getCamera().getZoom());
-    offscreenCanvas.appendChild(label);
-
-    offscreenCanvas.appendChild(this.getLayer('transient').getRoot().cloneNode(true));
+    for (const [name, layer] of Object.entries(this.getLayers())) {
+      const root = layer.getRoot().cloneNode(true);
+      if (name === 'label') {
+        const originCanvasPosition = offscreenCanvas.viewport2Canvas({ x: 0, y: 0 });
+        const currentCanvasPosition = this.getCanvasByViewport([0, 0]);
+        root.translate([
+          currentCanvasPosition[0] - originCanvasPosition.x,
+          currentCanvasPosition[1] - originCanvasPosition.y,
+        ]);
+        root.scale(1 / this.getCamera().getZoom());
+      }
+      offscreenCanvas.appendChild(root);
+    }
 
     const camera = this.getCamera();
     const offscreenCamera = offscreenCanvas.getCamera();
