@@ -450,7 +450,7 @@ graph.frontElement(['node1', 'node2', 'node3']);
 
 ### Graph.showElement(id, animation)
 
-显示指定元素。
+显示指定元素。单独隐藏的子图形（例如自定义连接桩）会保持隐藏，随元素一起隐藏的子图形会重新显示。
 
 ```typescript
 showElement(id: ID | ID[], animation?: boolean): Promise<void>;

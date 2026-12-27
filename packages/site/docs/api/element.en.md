@@ -450,7 +450,7 @@ graph.frontElement(['node1', 'node2', 'node3']);
 
 ### Graph.showElement(id, animation)
 
-Show the specified element.
+Show the specified element. Child shapes hidden independently, such as custom ports, stay hidden. Child shapes hidden by `hideElement` become visible again.
 
 ```typescript
 showElement(id: ID | ID[], animation?: boolean): Promise<void>;

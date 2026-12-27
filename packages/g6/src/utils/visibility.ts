@@ -26,3 +26,25 @@ export function setVisibility(
     callback(node as DisplayObject);
   });
 }
+
+const hiddenByParent = new WeakMap<DisplayObject, DisplayObject>();
+
+/**
+ * <zh/> 显示元素时，仅恢复因父元素隐藏而隐藏的子图形。
+ *
+ * <en/> Restore only the child shapes hidden by their parent when showing an element.
+ * @param element - <zh/> 元素 | <en/> Element
+ * @param value - <zh/> 可见性 | <en/> Visibility
+ */
+export function setElementVisibility(element: DisplayObject, value: BaseStyleProps['visibility']) {
+  setVisibility(element, value, (shape) => {
+    if (shape === element) return true;
+    if (value === 'hidden') {
+      if (shape.style.visibility !== 'hidden') hiddenByParent.set(shape, element);
+      return true;
+    }
+    if (hiddenByParent.get(shape) !== element) return shape.style.visibility !== 'hidden';
+    hiddenByParent.delete(shape);
+    return true;
+  });
+}
