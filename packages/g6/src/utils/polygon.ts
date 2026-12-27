@@ -48,6 +48,8 @@ export function getPolygonTextStyleByPlacement(
       return [p1, p2];
     })
     .filter(Boolean) as [Point, Point][];
+  if (!lines.length) return style;
+
   const line = findNearestLine([x, y], lines);
   const intersection = findNearestPointOnLine([x, y], line);
   if (intersection && line) {
