@@ -116,6 +116,11 @@ describe('edge', () => {
     });
   });
 
+  it('keeps a finite control point for endpoints with the same projection', () => {
+    expect(getCurveControlPoint([5, 7, 1], [5, 7, 9], 0.5, 20)).toEqual([5, 7]);
+    expect(getCurveControlPoint([5, 7], [5, 7, 0], 0.5, -20)).toEqual([5, 7]);
+  });
+
   it('getCurveControlPoint', () => {
     expect(getCurveControlPoint([0, 0], [100, 0], 0.5, 20)).toEqual([50, -20]);
     expect(getCurveControlPoint([0, 0], [100, 0], 0.5, -20)).toEqual([50, 20]);
