@@ -12,12 +12,7 @@ describe('polygon', () => {
   it('keeps the bounds placement when all contour segments collapse', () => {
     const bounds = new AABB();
     bounds.setMinMax([40, 60, 0], [40, 60, 0]);
-    const path: PathArray = [
-      ['M', 40, 60],
-      ['L', 40, 60],
-      ['L', 40, 60],
-      ['Z'],
-    ];
+    const path: PathArray = [['M', 40, 60], ['L', 40, 60], ['L', 40, 60], ['Z']];
 
     expect(getPolygonTextStyleByPlacement(bounds, 'right', 3, -2, true, path, true)).toEqual({
       textAlign: 'left',
