@@ -37,7 +37,10 @@ const cases = [
       "zh": "社交网络分析是图可视化中一个重要的应用场景。随着社交网络越来越流行，人与人、人与组织之间的关系变得越来越复杂，使用传统的分析手段，已经很难满足我们的分析需求。在这种情况下，图分析及图可视化显得愈发重要。",
       "en": "Social network is an important scenario in graph visualization. The relationships become complicate with the development of social network. Graph visualization and analysis do well on these complex cases."
     },
-    "link": "https://g6-v4.antv.vision/zh/docs/manual/cases/relations",
+    "link": {
+      "zh": "https://g6-v4.antv.vision/manual/cases/relations",
+      "en": "https://g6-v4.antv.vision/en/manual/cases/relations"
+    },
     "image": "https://gw.alipayobjects.com/mdn/rms_f8c6a0/afts/img/A*RYFQSZYewokAAAAAAAAAAABkARQnAQ"
   },
   {
@@ -50,7 +53,10 @@ const cases = [
       "zh": "基于 G6 的关系时序分析应用，解决应急过程中流程、影响面、应急预案等一系列应急决策辅助信息和手段，快速止血以减少和避免故障升级。",
       "en": "This is an application for dynamic relationships analysis based on G6, which helps people deal with the flow, influence, and find out solutions to avoid losses and faults."
     },
-    "link": "https://g6-v4.antv.vision/zh/docs/manual/cases/sequenceTime",
+    "link": {
+      "zh": "https://g6-v4.antv.vision/manual/cases/sequence-time",
+      "en": "https://g6-v4.antv.vision/en/manual/cases/sequence-time"
+    },
     "image": "https://gw.alipayobjects.com/mdn/rms_f8c6a0/afts/img/A*m41kSpg17ZkAAAAAAAAAAABkARQnAQ"
   }
 ];
@@ -109,7 +115,7 @@ const text = (value: string | { zh?: string; en?: string } | undefined) => typeo
             <img src={item.logo} alt="" loading="lazy" width="80" height="80" class="mb-8 h-20 w-20 object-contain object-left" />
             <h2 class="m-0 mb-4 text-[17.9998px] leading-[1.5715] font-bold text-[#262626]">{item.title[locale]}</h2>
             <p class="m-0 mb-5 text-sm leading-[1.5715] font-normal text-[#777]">{item.description[locale]}</p>
-            <a href={item.link} class="text-sm leading-[1.5715] font-normal text-[var(--brand)] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand)]">{locale === 'zh' ? '查看详情' : 'Learn more'}</a>
+            <a href={text(item.link)} class="text-sm leading-[1.5715] font-normal text-[var(--brand)] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand)]">{locale === 'zh' ? '查看详情' : 'Learn more'}</a>
           </div>
           <img src={item.image} alt={item.title[locale]} loading="lazy" class="aspect-[6/5] w-full object-contain" />
         </article>)}
