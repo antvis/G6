@@ -1,3 +1,5 @@
+import { escapeHtml } from '../utils/dom';
+
 /**
  * <zh/> 右键菜单显示项目。
  * <en/> The item of the right-click menu.
@@ -14,18 +16,6 @@ export type Item = {
    */
   value: string;
 };
-
-const HTML_ESCAPE_MAP: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-function escapeHtml(value: string): string {
-  return String(value).replace(/[&<>"']/g, (character) => HTML_ESCAPE_MAP[character]);
-}
 
 /**
  * Get the content of the right-click menu.
