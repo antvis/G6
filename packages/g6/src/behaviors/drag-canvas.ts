@@ -4,6 +4,7 @@ import { CommonEvent } from '../constants';
 import type { RuntimeContext } from '../runtime/types';
 import type { IDragEvent, IKeyboardEvent, IPointerEvent, Vector2, ViewportAnimationEffectTiming } from '../types';
 import { getExpandedBBox, getPointBBox, isPointInBBox } from '../utils/bbox';
+import { trackPointerOutsideCanvas } from '../utils/event';
 import { parsePadding } from '../utils/padding';
 import { PinchHandler } from '../utils/pinch';
 import type { ShortcutKey } from '../utils/shortcut';
@@ -138,22 +139,32 @@ export class DragCanvas extends BaseBehavior<DragCanvasOptions> {
 
   private isDragging = false;
 
+  private stopTracking?: () => void;
+
   private onDragStart = (event: IDragEvent) => {
     if (!this.validate(event)) return;
     this.isDragging = true;
     this.context.canvas.setCursor('grabbing');
+    // G emits no drag events once the pointer leaves the canvas.
+    this.stopTracking?.();
+    this.stopTracking = trackPointerOutsideCanvas(this.context.canvas, event.client, this.translateByMovement);
   };
 
   private onDrag = (event: IDragEvent) => {
+    this.translateByMovement(event.movement?.x ?? event.dx, event.movement?.y ?? event.dy);
+  };
+
+  // x and y are the movement since the previous pointer event, in client coordinates.
+  private translateByMovement = (x: number, y: number) => {
     if (!this.isDragging || PinchHandler.isPinching) return;
-    const x = event.movement?.x ?? event.dx;
-    const y = event.movement?.y ?? event.dy;
     if ((x | y) !== 0) {
       this.translate([x, y], false);
     }
   };
 
   private onDragEnd = () => {
+    this.stopTracking?.();
+    this.stopTracking = undefined;
     this.isDragging = false;
     this.context.canvas.setCursor(this.defaultCursor);
     this.options.onFinish?.();
@@ -237,6 +248,8 @@ export class DragCanvas extends BaseBehavior<DragCanvasOptions> {
 
   private unbindEvents() {
     this.shortcut.unbindAll();
+    this.stopTracking?.();
+    this.stopTracking = undefined;
     const { graph } = this.context;
     graph.off(CommonEvent.DRAG_START, this.onDragStart);
     graph.off(CommonEvent.DRAG, this.onDrag);

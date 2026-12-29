@@ -3,6 +3,10 @@ import { CommonEvent } from '@/src';
 import { behaviorDragCanvas } from '@@/demos';
 import { createDemoGraph, createGraph, dispatchCanvasEvent, sleep } from '@@/utils';
 
+// jsdom has no PointerEvent, and the pointer tracker only reads clientX and clientY.
+const pointerMoveTo = (clientX: number, clientY: number) =>
+  document.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY }));
+
 describe('behavior drag canvas', () => {
   let graph: Graph;
 
@@ -219,5 +223,28 @@ describe('behavior drag canvas', () => {
     expect(graph.getPosition()[0]).toBeCloseTo(-canvasWidth / 2);
     emitDragEvent(0, -10, 60);
     expect(graph.getPosition()[0]).toBeCloseTo(-canvasHeight / 2);
+  });
+
+  it('keeps dragging after the pointer leaves the canvas', () => {
+    // setBehaviors keeps the options of a behavior it already has, so restore the full range.
+    graph.setBehaviors([{ type: 'drag-canvas', range: Infinity }]);
+    const [x, y] = graph.getPosition();
+
+    dispatchCanvasEvent(graph, CommonEvent.DRAG_START, { targetType: 'canvas', client: { x: 100, y: 100 } });
+    // Inside the canvas the drag event moves the canvas, the tracker must not move it again.
+    dispatchCanvasEvent(graph, CommonEvent.DRAG, { dx: 20, dy: 10, targetType: 'canvas' });
+    pointerMoveTo(120, 110);
+    expect(graph.getPosition()).toBeCloseTo([x + 20, y + 10]);
+    dispatchCanvasEvent(graph, CommonEvent.DRAG_END);
+
+    // A drag that leaves the canvas right away is measured from where it started.
+    dispatchCanvasEvent(graph, CommonEvent.DRAG_START, { targetType: 'canvas', client: { x: 480, y: 460 } });
+    pointerMoveTo(600, 460);
+    expect(graph.getPosition()).toBeCloseTo([x + 140, y + 10]);
+
+    // After the drag ends the tracker is gone.
+    dispatchCanvasEvent(graph, CommonEvent.DRAG_END);
+    pointerMoveTo(640, 460);
+    expect(graph.getPosition()).toBeCloseTo([x + 140, y + 10]);
   });
 });

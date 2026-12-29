@@ -3,6 +3,10 @@ import { ComboEvent, CommonEvent, NodeEvent } from '@/src';
 import { behaviorDragNode } from '@@/demos';
 import { createDemoGraph } from '@@/utils';
 
+// jsdom has no PointerEvent, and the pointer tracker only reads clientX and clientY.
+const pointerMoveTo = (clientX: number, clientY: number) =>
+  document.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY }));
+
 describe('behavior drag element', () => {
   let graph: Graph;
 
@@ -85,5 +89,30 @@ describe('behavior drag element', () => {
     await expect(graph).toMatchSnapshot(__filename, 'drag-combo-shadow');
     graph.emit(ComboEvent.DRAG_END);
     await expect(graph).toMatchSnapshot(__filename, 'drag-combo-shadow-after-drag');
+  });
+
+  it('keeps dragging after the pointer leaves the canvas', () => {
+    // setBehaviors keeps the options of a behavior it already has, so switch off what the previous tests turned on.
+    graph.setBehaviors([{ type: 'drag-element', shadow: false, hideEdge: 'none' }]);
+    const position = () => graph.getElementPosition('node-4');
+    const [x, y] = position();
+    const target = { id: 'node-4' };
+
+    graph.emit(NodeEvent.DRAG_START, { target, targetType: 'node', client: { x: 100, y: 100 } });
+    // Inside the canvas the drag event moves the node, the tracker must not move it again.
+    graph.emit(NodeEvent.DRAG, { target, dx: 20, dy: 10 });
+    pointerMoveTo(120, 110);
+    expect(position()).toBeCloseTo([x + 20, y + 10, 0]);
+    graph.emit(NodeEvent.DRAG_END);
+
+    // A drag that leaves the canvas right away is measured from where it started.
+    graph.emit(NodeEvent.DRAG_START, { target, targetType: 'node', client: { x: 480, y: 460 } });
+    pointerMoveTo(600, 460);
+    expect(position()).toBeCloseTo([x + 140, y + 10, 0]);
+
+    // After the drag ends the tracker is gone.
+    graph.emit(NodeEvent.DRAG_END);
+    pointerMoveTo(640, 460);
+    expect(position()).toBeCloseTo([x + 140, y + 10, 0]);
   });
 });

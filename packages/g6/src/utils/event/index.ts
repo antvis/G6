@@ -6,6 +6,7 @@ import { isCombo, isEdge, isNode } from '../element';
 import type { BaseEvent } from './events';
 
 export * from './events';
+export * from './pointer';
 
 /**
  * <zh/> 基于 Event 对象触发事件

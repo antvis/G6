@@ -6,6 +6,7 @@ import type { RuntimeContext } from '../runtime/types';
 import type { EdgeDirection, ID, IElementDragEvent, IPointerEvent, Point, Prefix, State, Vector2 } from '../types';
 import { getBBoxSize, getCombinedBBox } from '../utils/bbox';
 import { isToBeDestroyed } from '../utils/element';
+import { trackPointerOutsideCanvas } from '../utils/event';
 import { idOf } from '../utils/id';
 import { subStyleProps } from '../utils/prefix';
 import { Shortcut, ShortcutKey } from '../utils/shortcut';
@@ -166,6 +167,8 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
 
   private isDragging: boolean = false;
 
+  private stopTracking?: () => void;
+
   private shortcut: Shortcut;
 
   constructor(context: RuntimeContext, options: DragElementOptions) {
@@ -205,7 +208,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
 
     this.enableElements.forEach((type) => {
       graph.on(`${type}:${CommonEvent.DRAG_START}`, this.onDragStart);
-      graph.on(`${type}:${CommonEvent.DRAG}`, this.onDrag);
+      graph.on<IElementDragEvent>(`${type}:${CommonEvent.DRAG}`, this.onDrag);
       graph.on(`${type}:${CommonEvent.DRAG_END}`, this.onDragEnd);
       graph.on(`${type}:${CommonEvent.POINTER_ENTER}`, this.setCursor);
       graph.on(`${type}:${CommonEvent.POINTER_LEAVE}`, this.setCursor);
@@ -244,7 +247,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @returns delta
    * @internal
    */
-  protected getDelta(event: IElementDragEvent) {
+  protected getDelta(event: Pick<IElementDragEvent, 'dx' | 'dy'>) {
     const zoom = this.context.graph.getZoom();
     return divide([event.dx, event.dy], zoom);
   }
@@ -276,6 +279,11 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
     this.hideEdge();
     this.context.graph.frontElement(this.target);
     if (this.options.shadow) this.createShadow(this.target);
+
+    // G emits no drag events once the pointer leaves the canvas.
+    this.stopTracking = trackPointerOutsideCanvas(this.context.canvas, event.client, (dx, dy) =>
+      this.onDrag({ dx, dy }),
+    );
   }
 
   /**
@@ -285,7 +293,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @param event - <zh/> 拖拽事件对象 | <en/> drag event object
    * @internal
    */
-  protected onDrag(event: IElementDragEvent) {
+  protected onDrag(event: Pick<IElementDragEvent, 'dx' | 'dy'>) {
     if (!this.enable) return;
     const delta = this.getDelta(event);
 
@@ -305,11 +313,15 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
 
   // A drag may end on the canvas or another element type.
   private onAnyDragEnd = () => {
+    this.stopTracking?.();
+    this.stopTracking = undefined;
     if (this.isDragging) this.onDragEnd();
   };
 
   private finishDrag(commit: boolean) {
     if (!this.isDragging) return;
+    this.stopTracking?.();
+    this.stopTracking = undefined;
     const target = this.target;
     this.enable = false;
     this.isDragging = false;
