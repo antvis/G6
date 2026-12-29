@@ -15,6 +15,18 @@ export type Item = {
   value: string;
 };
 
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(value: string): string {
+  return String(value).replace(/[&<>"']/g, (character) => HTML_ESCAPE_MAP[character]);
+}
+
 /**
  * Get the content of the right-click menu.
  * @param items - context menu items
@@ -23,7 +35,11 @@ export type Item = {
 export function getContentFromItems(items: Item[]) {
   return `
     <ul class="g6-contextmenu-ul">
-      ${items.map((item) => `<li  class="g6-contextmenu-li" value="${item.value}">${item.name}</li>`).join('')}
+      ${items
+        .map(
+          ({ name, value }) => `<li  class="g6-contextmenu-li" value="${escapeHtml(value)}">${escapeHtml(name)}</li>`,
+        )
+        .join('')}
     </ul>
   `;
 }
