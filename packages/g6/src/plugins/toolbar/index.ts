@@ -2,7 +2,7 @@ import type { RuntimeContext } from '../../runtime/types';
 import type { CornerPlacement } from '../../types';
 import type { BasePluginOptions } from '../base-plugin';
 import { BasePlugin } from '../base-plugin';
-import { createPluginContainer, insertDOM } from '../utils/dom';
+import { createPluginContainer, escapeHtml, insertDOM } from '../utils/dom';
 import type { ToolbarItem } from './util';
 import { BUILD_IN_SVG_ICON, TOOLBAR_CSS, parsePositionToStyle } from './util';
 
@@ -110,10 +110,10 @@ export class Toolbar extends BasePlugin<ToolbarOptions> {
     const items = await this.options.getItems();
     return items
       .map(
-        (item) => `
-          <div class="g6-toolbar-item" value="${item.value}" title="${item.title ?? ''}">
+        ({ id, value, title }) => `
+          <div class="g6-toolbar-item" value="${escapeHtml(value)}" title="${escapeHtml(title ?? '')}">
             <svg aria-hidden="true" focusable="false">
-              <use xlink:href="#${item.id}"></use>
+              <use xlink:href="#${escapeHtml(id)}"></use>
             </svg>
           </div>`,
       )

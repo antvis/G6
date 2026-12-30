@@ -13,4 +13,16 @@ describe('contextmenu', () => {
     </ul>
   `);
   });
+
+  it('renders item names as text and preserves quoted values without creating extra elements', () => {
+    const name = '<b>Tom &amp; Jerry</b>';
+    const value = `a"><span>test</span> &amp; 'b'`;
+    const menu = document.createElement('div');
+    menu.innerHTML = getContentFromItems([{ name, value }]);
+
+    const item = menu.querySelector('li')!;
+    expect(item.childElementCount).toBe(0);
+    expect(item.textContent).toBe(name);
+    expect(item.getAttribute('value')).toBe(value);
+  });
 });

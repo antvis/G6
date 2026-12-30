@@ -1,3 +1,20 @@
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/**
+ * Escape text and quoted attribute values in HTML templates.
+ * @param value - Raw text or attribute value
+ * @returns Escaped HTML
+ */
+export function escapeHtml(value: string): string {
+  return String(value).replace(/[&<>"']/g, (character) => HTML_ESCAPE_MAP[character]);
+}
+
 /**
  * <zh/> 创建插件容器
  *
