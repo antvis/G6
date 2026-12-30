@@ -137,6 +137,7 @@ describe('history plugin', () => {
   });
 
   it('canUndo/canRedo/clear', async () => {
+    history.undo();
     expect(history.canUndo()).toBeTruthy();
     expect(history.canRedo()).toBeTruthy();
     history.clear();

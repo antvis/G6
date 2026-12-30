@@ -1,4 +1,5 @@
 import EventEmitter from '@antv/event-emitter';
+import { isEmpty } from '@antv/util';
 import { GraphEvent } from '../../constants';
 import { HistoryEvent } from '../../constants/events/history';
 import type { RuntimeContext } from '../../runtime/types';
@@ -177,7 +178,7 @@ export class History extends BasePlugin<HistoryOptions> {
       this.batchAnimation = animation;
     }
 
-    this.undoStackPush(parseCommand(this.batchChanges!.flat(), this.batchAnimation, this.context));
+    this.undoStackPush(parseCommand(this.batchChanges!.flat(), this.batchAnimation, this.context), true);
     this.notify(HistoryEvent.ADD, this.undoStack[this.undoStack.length - 1]);
   };
 
@@ -192,7 +193,7 @@ export class History extends BasePlugin<HistoryOptions> {
     }
   };
 
-  private undoStackPush(cmd: Command): void {
+  private undoStackPush(cmd: Command, isNew = false): void {
     const { stackSize } = this.options;
 
     if (stackSize !== 0 && this.undoStack.length >= stackSize) {
@@ -203,6 +204,9 @@ export class History extends BasePlugin<HistoryOptions> {
     if (before === false) return;
 
     this.undoStack.push(cmd);
+    // 新的变更会使已撤销的命令失效，空命令（例如取消创建边）除外
+    // A new change invalidates the undone commands, unless the command is empty (e.g. canceling the creation of an edge)
+    if (isNew && !Object.values(cmd.current).every(isEmpty)) this.redoStack = [];
     this.options.afterAddCommand?.(cmd, true);
   }
 
