@@ -1,7 +1,6 @@
-import type { Graph } from '@/src';
-import { CanvasEvent, ComboEvent, NodeEvent } from '@/src';
+import { CanvasEvent, ComboEvent, Graph, NodeEvent } from '@/src';
 import { behaviorExpandCollapseCombo } from '@@/demos';
-import { createDemoGraph } from '@@/utils';
+import { createDemoGraph, createGraphCanvas } from '@@/utils';
 
 describe('behavior drag combo', () => {
   let graph: Graph;
@@ -74,5 +73,80 @@ describe('behavior drag combo', () => {
     await expect(graph).toMatchSnapshot(__filename, 'drag-combo-2-before-drop-into');
     graph.emit(ComboEvent.DROP, { target: { id: 'combo-1' } });
     await expect(graph).toMatchSnapshot(__filename, 'drag-combo-2-after-drop-into');
+  });
+});
+
+describe('drop effect per element', () => {
+  it.each([false, true])('only reparents selected nodes that return link (shadow: %s)', async (shadow) => {
+    const dropEffect = jest.fn((id: string) => (id === 'a' ? 'link' : id === 'b' ? 'move' : 'none'));
+    const graph = new Graph({
+      animation: false,
+      container: createGraphCanvas(document.getElementById('container')),
+      data: {
+        nodes: ['a', 'b', 'c'].map((id, i) => ({
+          id,
+          combo: 'from',
+          states: ['selected'],
+          style: { x: 50 + i * 50, y: 50 },
+        })),
+        combos: [{ id: 'from' }, { id: 'to', style: { x: 300, y: 50 } }],
+      },
+      behaviors: [{ type: 'drag-element', shadow, dropEffect }],
+    });
+
+    try {
+      await graph.draw();
+      graph.emit(NodeEvent.DRAG_START, { target: { id: 'b' }, targetType: 'node' });
+      graph.emit(NodeEvent.DRAG, { dx: 200, dy: 0 });
+      graph.emit(ComboEvent.DROP, { target: { id: 'to' } });
+      graph.emit(NodeEvent.DRAG_END);
+
+      expect(graph.getNodeData('a').combo).toBe('to');
+      expect(graph.getNodeData('b').combo).toBe('from');
+      expect(graph.getNodeData('c').combo).toBe('from');
+      expect(graph.getElementPosition('b')[0]).toBe(300);
+      expect(graph.getElementPosition('c')[0]).toBe(350);
+      expect(dropEffect).toHaveBeenCalledTimes(3);
+
+      graph.emit(NodeEvent.DRAG_START, { target: { id: 'a' }, targetType: 'node' });
+      graph.emit(CanvasEvent.DROP, { target: {} });
+      graph.emit(NodeEvent.DRAG_END);
+      expect(graph.getNodeData('a').combo).toBeUndefined();
+      expect(graph.getNodeData('b').combo).toBe('from');
+      expect(dropEffect).toHaveBeenCalledTimes(6);
+    } finally {
+      graph.destroy();
+    }
+  });
+
+  it('only updates the parents of nodes that return move', async () => {
+    const graph = new Graph({
+      animation: false,
+      container: createGraphCanvas(document.getElementById('container')),
+      data: {
+        nodes: [
+          { id: 'a', combo: 'left', states: ['selected'], style: { x: 50, y: 50 } },
+          { id: 'b', combo: 'right', states: ['selected'], style: { x: 250, y: 50 } },
+        ],
+        combos: [{ id: 'left' }, { id: 'right' }],
+      },
+      behaviors: [{ type: 'drag-element', dropEffect: (id: string) => (id === 'a' ? 'move' : 'none') }],
+    });
+    try {
+      await graph.draw();
+      const left = graph.getElementRenderBounds('left').center[0];
+      const right = graph.getElementRenderBounds('right').center[0];
+      graph.emit(NodeEvent.DRAG_START, { target: { id: 'a' }, targetType: 'node' });
+      graph.emit(NodeEvent.DRAG, { dx: 50, dy: 0 });
+      graph.emit(CanvasEvent.DROP, { target: {} });
+      graph.emit(NodeEvent.DRAG_END);
+
+      expect(graph.getElementRenderBounds('left').center[0]).toBe(left + 50);
+      expect(graph.getElementRenderBounds('right').center[0]).toBe(right);
+      expect(graph.getNodeData('a').combo).toBe('left');
+      expect(graph.getNodeData('b').combo).toBe('right');
+    } finally {
+      graph.destroy();
+    }
   });
 });
