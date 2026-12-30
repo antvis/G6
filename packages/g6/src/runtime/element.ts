@@ -881,7 +881,7 @@ export class ElementController {
    * <en/> clear all elements
    */
   public clear() {
-    this.container.destroy();
+    this.container?.destroy();
     this.initContainer();
     this.elementMap = {};
     this.shapeTypeMap = {};

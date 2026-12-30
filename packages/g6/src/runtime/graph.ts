@@ -1176,7 +1176,27 @@ export class Graph extends EventEmitter {
     }
 
     await this.initCanvas();
+    if (this.destroyed) return;
+
     this.initRuntime();
+  }
+
+  private pendingTasks = new Set<() => void>();
+
+  /**
+   * <zh/> 执行异步任务，若执行过程中图实例被销毁，则立即 resolve，并忽略该任务后续的结果（包括访问已销毁的上下文导致的报错）
+   *
+   * <en/> Run an async task. If the graph instance is destroyed in the meantime, resolve immediately and ignore the later result of the task, including errors caused by accessing the destroyed context
+   * @param task - <zh/> 异步任务 | <en/> async task
+   * @returns <zh/> 任务完成或图实例销毁后 resolve | <en/> Resolved when the task is completed or the graph instance is destroyed
+   */
+  private runUntilDestroyed(task: () => Promise<void>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.pendingTasks.add(resolve);
+      task()
+        .then(resolve, reject)
+        .finally(() => this.pendingTasks.delete(resolve));
+    });
   }
 
   /**
@@ -1194,23 +1214,28 @@ export class Graph extends EventEmitter {
    * @apiCategory render
    */
   public async render(): Promise<void> {
-    await this.prepare();
-    emit(this, new GraphLifeCycleEvent(GraphEvent.BEFORE_RENDER));
+    await this.runUntilDestroyed(async () => {
+      await this.prepare();
+      if (this.destroyed) return;
 
-    if (!this.options.layout) {
-      const animation = this.context.element!.draw({ type: 'render' });
-      await Promise.all([animation?.finished, this.autoFit()]);
-    } else if (!this.rendered && isPreLayout(this.options.layout)) {
-      const animation = await this.context.element!.preLayoutDraw({ type: 'render' });
-      await Promise.all([animation?.finished, this.autoFit()]);
-    } else {
-      const animation = this.context.element!.draw({ type: 'render' });
-      await Promise.all([animation?.finished, this.context.layout!.postLayout()]);
-      await this.autoFit();
-    }
+      emit(this, new GraphLifeCycleEvent(GraphEvent.BEFORE_RENDER));
 
-    this.rendered = true;
-    emit(this, new GraphLifeCycleEvent(GraphEvent.AFTER_RENDER));
+      if (!this.options.layout) {
+        const animation = this.context.element!.draw({ type: 'render' });
+        await Promise.all([animation?.finished, this.autoFit()]);
+      } else if (!this.rendered && isPreLayout(this.options.layout)) {
+        const animation = await this.context.element!.preLayoutDraw({ type: 'render' });
+        await Promise.all([animation?.finished, this.autoFit()]);
+      } else {
+        const animation = this.context.element!.draw({ type: 'render' });
+        await Promise.all([animation?.finished, this.context.layout!.postLayout()]);
+        await this.autoFit();
+      }
+      if (this.destroyed) return;
+
+      this.rendered = true;
+      emit(this, new GraphLifeCycleEvent(GraphEvent.AFTER_RENDER));
+    });
   }
 
   /**
@@ -1229,8 +1254,12 @@ export class Graph extends EventEmitter {
    * @apiCategory render
    */
   public async draw(): Promise<void> {
-    await this.prepare();
-    await this.context.element!.draw()?.finished;
+    await this.runUntilDestroyed(async () => {
+      await this.prepare();
+      if (this.destroyed) return;
+
+      await this.context.element!.draw()?.finished;
+    });
   }
 
   /**
@@ -1241,7 +1270,9 @@ export class Graph extends EventEmitter {
    * @apiCategory layout
    */
   public async layout(layoutOptions?: LayoutOptions) {
-    await this.context.layout!.postLayout(layoutOptions);
+    await this.runUntilDestroyed(async () => {
+      await this.context.layout!.postLayout(layoutOptions);
+    });
   }
 
   /**
@@ -1300,6 +1331,8 @@ export class Graph extends EventEmitter {
     globalThis.removeEventListener?.('resize', this.onResize);
 
     this.destroyed = true;
+    this.pendingTasks.forEach((resolve) => resolve());
+    this.pendingTasks.clear();
 
     emit(this, new GraphLifeCycleEvent(GraphEvent.AFTER_DESTROY));
   }
