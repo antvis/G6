@@ -149,16 +149,31 @@ export class Snapline extends BasePlugin<SnaplineOptions> {
     return +(lineWidth || defaultLineStyle.lineWidth || 1) / this.context.graph.getZoom();
   }
 
+  private getViewportBounds() {
+    const { canvas } = this.context;
+    const [width, height] = canvas.getSize();
+    // The lines use canvas coordinates. Include all four corners for a rotated viewport.
+    const corners = [
+      canvas.getCanvasByViewport([0, 0]),
+      canvas.getCanvasByViewport([width, 0]),
+      canvas.getCanvasByViewport([0, height]),
+      canvas.getCanvasByViewport([width, height]),
+    ];
+    const xs = corners.map(([x]) => x);
+    const ys = corners.map(([, y]) => y);
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  }
+
   private updateSnapline(metadata: Metadata) {
     const { verticalX, verticalMinY, verticalMaxY, horizontalY, horizontalMinX, horizontalMaxX } = metadata;
-    const [canvasWidth, canvasHeight] = this.context.canvas.getSize();
     const { offset } = this.options;
+    const bounds = offset === Infinity ? this.getViewportBounds() : null;
 
     if (horizontalY !== null) {
       Object.assign(this.horizontalLine.style, {
-        x1: offset === Infinity ? 0 : horizontalMinX! - offset,
+        x1: bounds ? bounds.minX : horizontalMinX! - offset,
         y1: horizontalY,
-        x2: offset === Infinity ? canvasWidth : horizontalMaxX! + offset,
+        x2: bounds ? bounds.maxX : horizontalMaxX! + offset,
         y2: horizontalY,
         visibility: 'visible',
         lineWidth: this.getLineWidth('horizontal'),
@@ -170,9 +185,9 @@ export class Snapline extends BasePlugin<SnaplineOptions> {
     if (verticalX !== null) {
       Object.assign(this.verticalLine.style, {
         x1: verticalX,
-        y1: offset === Infinity ? 0 : verticalMinY! - offset,
+        y1: bounds ? bounds.minY : verticalMinY! - offset,
         x2: verticalX,
-        y2: offset === Infinity ? canvasHeight : verticalMaxY! + offset,
+        y2: bounds ? bounds.maxY : verticalMaxY! + offset,
         visibility: 'visible',
         lineWidth: this.getLineWidth('vertical'),
       });
@@ -391,3 +406,4 @@ const distance = (a: number, b: number) => Math.abs(a - b);
 const getShape = (node: Node, shapeFilter: string | ((node: Node) => DisplayObject)) => {
   return typeof shapeFilter === 'function' ? shapeFilter(node) : node.getShape(shapeFilter);
 };
+
