@@ -154,6 +154,7 @@ export class DragCanvas extends BaseBehavior<DragCanvasOptions> {
   };
 
   private onDragEnd = () => {
+    if (!this.isDragging) return;
     this.isDragging = false;
     this.context.canvas.setCursor(this.defaultCursor);
     this.options.onFinish?.();

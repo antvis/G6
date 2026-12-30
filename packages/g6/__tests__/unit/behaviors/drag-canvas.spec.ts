@@ -155,6 +155,24 @@ describe('behavior drag canvas', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
+  it('only finishes a drag that this behavior started', () => {
+    const onFinish = jest.fn();
+    graph.updateBehavior({ key: 'drag-canvas', trigger: 'drag', onFinish });
+
+    graph.getCanvas().setCursor('move');
+    graph.emit(CommonEvent.DRAG_START, { targetType: 'node' });
+    graph.emit(CommonEvent.DRAG_END, { targetType: 'canvas' });
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(graph.getCanvas().getConfig().cursor).toBe('move');
+
+    graph.emit(CommonEvent.DRAG_START, { targetType: 'canvas' });
+    graph.emit(CommonEvent.DRAG_END, { targetType: 'node' });
+    expect(onFinish).toHaveBeenCalledTimes(1);
+
+    graph.emit(CommonEvent.DRAG_END, { targetType: 'canvas' });
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
   it('drag in the x-axis direction', () => {
     graph.setBehaviors([{ type: 'drag-canvas', key: 'drag-canvas', trigger: 'drag', direction: 'x' }]);
 
