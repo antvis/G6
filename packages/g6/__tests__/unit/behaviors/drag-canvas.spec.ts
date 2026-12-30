@@ -3,9 +3,9 @@ import { CommonEvent } from '@/src';
 import { behaviorDragCanvas } from '@@/demos';
 import { createDemoGraph, createGraph, dispatchCanvasEvent, sleep } from '@@/utils';
 
-// jsdom has no PointerEvent, and the pointer tracker only reads clientX and clientY.
+// jsdom has no PointerEvent, and the pointer tracker only reads clientX, clientY and buttons.
 const pointerMoveTo = (clientX: number, clientY: number) =>
-  document.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY }));
+  document.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY, buttons: 1 }));
 
 describe('behavior drag canvas', () => {
   let graph: Graph;
