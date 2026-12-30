@@ -26,7 +26,7 @@ Use cases:
 
 | Attribute     | Description                                                                                                                                                 | Type            | Default | Required |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| controlPoints | Array of control points used to define the shape of the curve. If not specified, control points will be calculated using `curveOffset` and `curvePosition`. | [Point](#point) | -       |          |
+| controlPoint  | Control point for the curve. If omitted, G6 calculates it from `curveOffset` and `curvePosition`.                                                           | [Point](#point) | -       |          |
 | curvePosition | Relative position of the control point on the line connecting the two endpoints, ranging from `0-1`.                                                        | number          | 0.5     |          |
 | curveOffset   | Distance of the control point from the line connecting the two endpoints, understood as the degree of curve bending.                                        | number          | 30      |          |
 
