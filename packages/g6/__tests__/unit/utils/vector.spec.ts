@@ -76,6 +76,19 @@ describe('Vector Functions', () => {
     expect(manhattanDistance([0, 0, 0], [3, 4, 0])).toEqual(7);
   });
 
+  it('keeps zero vectors finite and preserves their dimensions', () => {
+    expect(normalize([0, 0])).toEqual([0, 0]);
+    expect(normalize([0, 0, 0])).toEqual([0, 0, 0]);
+  });
+
+  it('normalizes vectors whose squared components overflow or underflow', () => {
+    for (const scale of [1e-200, 1e200]) {
+      const [x, y] = normalize([3 * scale, 4 * scale]);
+      expect(x).toBeCloseTo(0.6);
+      expect(y).toBeCloseTo(0.8);
+    }
+  });
+
   it('normalize', () => {
     expect(normalize([3, 4])).toEqual([0.6, 0.8]);
     expect(normalize([3, 4, 0])).toEqual([0.6, 0.8, 0]);

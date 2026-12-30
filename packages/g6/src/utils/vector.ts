@@ -155,8 +155,9 @@ export function manhattanDistance(a: Vector2 | Vector3, b: Vector2 | Vector3): n
  * @returns <zh/> 标准化后的向量 | <en/> The normalized vector
  */
 export function normalize(a: Vector2 | Vector3): Vector2 | Vector3 {
-  const length = (a as number[]).reduce((sum, v) => sum + v ** 2, 0);
-  return a.map((v) => v / Math.sqrt(length)) as Vector2 | Vector3;
+  const length = Math.hypot(...a);
+  if (length === 0) return a.slice() as Vector2 | Vector3;
+  return a.map((v) => v / length) as Vector2 | Vector3;
 }
 
 /**
