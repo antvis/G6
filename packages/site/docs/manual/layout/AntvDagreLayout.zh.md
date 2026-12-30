@@ -39,7 +39,7 @@ const graph = new Graph({
 | nodesepFunc    | 节点间距（px）的回调函数，优先级高于 `nodesep`                                                                                                     | (d?: Node) => number                                | -      |      |
 | ranksep        | 层间距（px）。在 rankdir 为 `TB` 或 `BT` 时是竖直方向相邻层间距；在 rankdir 为 `LR` 或 `RL` 时代表水平方向相邻层间距                               | number                                              | 50     |      |
 | ranksepFunc    | 层间距（px）的回调函数，优先级高于 `ranksep`                                                                                                       | (d?: Node) => number                                | -      |      |
-| ranker         | 为每个节点分配等级的算法，共支持三种算法：`longest-path`、`tight-tree`、`network-simplex`                                                          | `network-simplex` \| `tight-tree` \| `longest-path` | -      |      |
+| ranker         | 为每个节点分配等级的算法，共支持三种算法：`longest-path`、`tight-tree`、`network-simplex`                                                          | `network-simplex` \| `tight-tree` \| `longest-path` | `tight-tree` |      |
 | nodeSize       | 统一指定或为每个节点指定节点大小，用于占位与间距计算                                                                                               | Size \| ((nodeData: Node) => Size)                  | -      |      |
 | controlPoints  | 是否保留边的控制点，仅在边配置中使用了内置折线（type: 'polyline-edge'）时，或任何将自定义消费了 `style.controlPoints` 字段作为控制点位置的边时生效 | boolean                                             | false  |      |
 | begin          | 布局的左上角对齐位置                                                                                                                               | [number, number] \| [number, number, number]        | -      |      |
@@ -76,9 +76,9 @@ const graph = new Graph({
 
 ### ranker
 
-> _`network-simplex` \| `tight-tree` \| `longest-path`_
+> _`network-simplex` \| `tight-tree` \| `longest-path`_ **Default:** `tight-tree`
 
-布局的模式
+指定为节点分配层级的算法。如需使用 `network-simplex`，请显式设置 `ranker`。
 
 ### ranksep
 

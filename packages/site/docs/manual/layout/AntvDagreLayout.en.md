@@ -39,7 +39,7 @@ const graph = new Graph({
 | nodesepFunc    | Callback for node spacing (px), allows different spacing for different nodes. For `TB` or `BT`, it's horizontal spacing; for `LR` or `RL`, it's vertical spacing. Takes precedence over `nodesep`. | (d?: Node) => number                                |         |          |
 | ranksep        | Rank spacing (px). For `TB` or `BT`, it's vertical spacing between adjacent ranks; for `LR` or `RL`, it's horizontal spacing.                                                                      | number                                              | 50      |          |
 | ranksepFunc    | Callback for rank spacing (px), allows different spacing for different ranks. For `TB` or `BT`, it's vertical spacing; for `LR` or `RL`, it's horizontal spacing. Takes precedence over `ranksep`. | (d?: Node) => number                                |         |          |
-| ranker         | Algorithm for assigning ranks to nodes: `longest-path`, `tight-tree`, or `network-simplex`                                                                                                         | `network-simplex` \| `tight-tree` \| `longest-path` | -       |          |
+| ranker         | Algorithm for assigning ranks to nodes: `longest-path`, `tight-tree`, or `network-simplex`                                                                                                         | `network-simplex` \| `tight-tree` \| `longest-path` | `tight-tree` |          |
 | nodeSize       | Specify node size for all nodes or each node, used for occupying space and spacing calculation                                                                                                     | Size \| ((nodeData: Node) => Size)                  | -       |          |
 | controlPoints  | Whether to keep edge control points. Only effective when using built-in polyline edges (`type: 'polyline-edge'`) or any edge that consumes `style.controlPoints` as control points                 | boolean                                             | false   |          |
 | begin          | Top-left alignment position of the layout                                                                                                                                                          | [number, number] \| [number, number, number]        | -       |          |
@@ -76,9 +76,9 @@ Layout direction. T = top, B = bottom, L = left, R = right
 
 ### ranker
 
-> _`network-simplex` \| `tight-tree` \| `longest-path`_
+> _`network-simplex` \| `tight-tree` \| `longest-path`_ **Default:** `tight-tree`
 
-Layout mode
+Selects the algorithm that assigns nodes to ranks. To use `network-simplex`, set `ranker` explicitly.
 
 ### ranksep
 
