@@ -1,3 +1,5 @@
+import { escapeHtml } from '../utils/dom';
+
 /**
  * <zh/> 右键菜单显示项目。
  * <en/> The item of the right-click menu.
@@ -23,7 +25,11 @@ export type Item = {
 export function getContentFromItems(items: Item[]) {
   return `
     <ul class="g6-contextmenu-ul">
-      ${items.map((item) => `<li  class="g6-contextmenu-li" value="${item.value}">${item.name}</li>`).join('')}
+      ${items
+        .map(
+          ({ name, value }) => `<li  class="g6-contextmenu-li" value="${escapeHtml(value)}">${escapeHtml(name)}</li>`,
+        )
+        .join('')}
     </ul>
   `;
 }
