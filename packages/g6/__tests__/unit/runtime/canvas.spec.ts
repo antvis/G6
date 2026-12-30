@@ -99,6 +99,22 @@ describe('Canvas', () => {
     expect(graph.getCanvas().getConfig().cursor).toEqual('progress');
   });
 
+  it.each([false, true])('exports each active layer once (enableMultiLayer=%s)', async (enableMultiLayer) => {
+    const canvas = createGraphCanvas(null, 100, 100, 'canvas', { enableMultiLayer });
+    try {
+      await canvas.ready;
+      const clones = Object.values(canvas.getLayers()).map((layer) => jest.spyOn(layer.getRoot(), 'cloneNode'));
+
+      await canvas.toDataURL();
+
+      for (const clone of clones) {
+        expect(clone).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it('layers', () => {
     const singleLayerCanvas = createGraphCanvas(document.getElementById('container'), 500, 500, 'svg', {
       enableMultiLayer: false,
