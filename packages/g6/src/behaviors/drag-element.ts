@@ -13,6 +13,8 @@ import { divide, rotate, subtract } from '../utils/vector';
 import type { BaseBehaviorOptions } from './base-behavior';
 import { BaseBehavior } from './base-behavior';
 
+type DropEffect = 'link' | 'move' | 'none';
+
 /**
  * <zh/> 拖拽元素交互配置项
  *
@@ -52,12 +54,12 @@ export interface DragElementOptions extends BaseBehaviorOptions, Prefix<'shadow'
    * - `'move'`: Move the element and update the parent element size
    * - `'none'`: Only update the drag target position, no additional operations
    * @remarks
-   * <zh/> combo 元素可作为元素容器置入 node 或 combo 元素
+   * <zh/> Combo 可以容纳节点或其他 Combo。传入函数时，拖拽开始时会根据每个拖拽元素的 ID 分别确定其操作效果。
    *
-   * <en/> The combo element can be placed as an element container into the node or combo element
+   * <en/> A combo can contain nodes or other combos. A callback determines the effect once per dragged element ID at the start of each drag.
    * @defaultValue 'move'
    */
-  dropEffect?: 'link' | 'move' | 'none';
+  dropEffect?: DropEffect | ((id: ID) => DropEffect);
   /**
    * <zh/> 节点选中的状态，启用多选时会基于该状态查找选中的节点
    *
@@ -158,6 +160,8 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
 
   protected target: ID[] = [];
 
+  private dropEffects?: Map<ID, DropEffect>;
+
   private shadow?: Rect;
 
   private shadowOrigin: Point = [0, 0];
@@ -213,7 +217,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
 
     graph.on(CommonEvent.DRAG_END, this.onAnyDragEnd);
 
-    if (['link'].includes(this.options.dropEffect)) {
+    if (this.options.dropEffect === 'link' || isFunction(this.options.dropEffect)) {
       graph.on(ComboEvent.DROP, this.onDrop);
       graph.on(CanvasEvent.DROP, this.onDrop);
     }
@@ -258,21 +262,23 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    */
   protected onDragStart(event: IElementDragEvent) {
     this.finishDrag(false);
-    this.enable = this.validate(event);
-    if (!this.enable) return;
+    if (!this.validate(event)) return;
 
     const { batch, canvas, graph } = this.context;
-    canvas.setCursor(this.options!.cursor?.grabbing || 'grabbing');
-    this.isDragging = true;
-    batch!.startBatch();
+    const { dropEffect } = this.options;
 
     // 如果当前节点是选中状态，则查询出画布中所有选中的节点，否则只拖拽当前节点
     // If the current node is selected, query all selected nodes in the canvas, otherwise only drag the current node
     const id = event.target.id;
     const states = graph.getElementState(id);
-    if (states.includes(this.options.state)) this.target = this.getSelectedNodeIDs([id]);
-    else this.target = [id];
+    const target = states.includes(this.options.state) ? this.getSelectedNodeIDs([id]) : [id];
+    if (isFunction(dropEffect)) this.dropEffects = new Map(target.map((id) => [id, dropEffect(id)]));
 
+    this.target = target;
+    this.enable = true;
+    canvas.setCursor(this.options!.cursor?.grabbing || 'grabbing');
+    this.isDragging = true;
+    batch!.startBatch();
     this.hideEdge();
     this.context.graph.frontElement(this.target);
     if (this.options.shadow) this.createShadow(this.target);
@@ -322,6 +328,7 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
         this.moveElement(target, [dx, dy]);
       }
     }
+    this.dropEffects = undefined;
     this.showEdges();
     const { batch, canvas } = this.context;
     try {
@@ -339,10 +346,12 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @param event - <zh/> 拖拽事件对象 | <en/> drag event object
    */
   private onDrop = async (event: IElementDragEvent) => {
-    if (this.options.dropEffect !== 'link') return;
+    const { target, dropEffects } = this;
+    const targets = dropEffects ? target.filter((id) => dropEffects.get(id) === 'link') : target;
+    if (!targets.length) return;
     const { model, element } = this.context;
     const modifiedParentId = event.target.id;
-    this.target.forEach((id) => {
+    targets.forEach((id) => {
       const originalParent = model.getParentData(id, COMBO_KEY);
       // 如果是在原父 combo 内部拖拽，需要刷新 combo 数据
       // If it is a drag and drop within the original parent combo, you need to refresh the combo data
@@ -418,6 +427,11 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
     const { dropEffect } = this.options;
 
     if (dropEffect === 'move') ids.forEach((id) => model.refreshComboData(id));
+    else if (this.dropEffects) {
+      this.dropEffects.forEach((effect, id) => {
+        if (effect === 'move') model.refreshComboData(id);
+      });
+    }
     graph.translateElementBy(Object.fromEntries(ids.map((id) => [id, this.clampByRotation(offset)])), false);
   }
 
