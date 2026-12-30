@@ -377,6 +377,23 @@ describe('Graph', () => {
     expect(graph.getParentData('node-1', 'combo')).toBeUndefined();
   });
 
+  it('detaches children removed by updateNodeData without removing their subtrees', () => {
+    const tree = createGraph({
+      data: {
+        nodes: [{ id: 'root', children: ['a', 'b'] }, { id: 'a', children: ['leaf'] }, { id: 'b' }, { id: 'leaf' }],
+      },
+    });
+
+    tree.updateNodeData([{ id: 'root', children: ['b'] }]);
+    expect(tree.getChildrenData('root').map(idOf)).toEqual(['b']);
+    expect(tree.getParentData('a', 'tree')).toBeUndefined();
+    expect(tree.getAncestorsData('leaf', 'tree').map(idOf)).toEqual(['a']);
+
+    tree.updateNodeData([{ id: 'root', children: [] }]);
+    expect(tree.getDescendantsData('root')).toEqual([]);
+    expect(tree.getParentData('b', 'tree')).toBeUndefined();
+  });
+
   it('getAncestors', () => {
     const tree = createGraph({
       data: {
