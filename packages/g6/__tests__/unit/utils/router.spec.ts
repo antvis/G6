@@ -1,5 +1,5 @@
 import { Rect } from '@/src';
-import type { Point } from '@/src/types';
+import type { OrthRouterOptions, Point, ShortestPathRouterOptions } from '@/src/types';
 import {
   freeJoin,
   getBBoxSize,
@@ -11,7 +11,7 @@ import {
   pointToNode,
   pointToPoint,
 } from '@/src/utils/router/orth';
-import { estimateCost, getNearestPoint } from '@/src/utils/router/shortest-path';
+import { aStarSearch, estimateCost, getNearestPoint } from '@/src/utils/router/shortest-path';
 import { manhattanDistance } from '@/src/utils/vector';
 import { AABB } from '@antv/g';
 
@@ -52,6 +52,16 @@ describe('router', () => {
         [5, 20],
         [20, 20],
       ]);
+    });
+
+    it('orth does not keep the options of a previous call', () => {
+      const sourceNode = new Rect({ style: { size: 15, x: 5, y: 5 } });
+      const targetNode = new Rect({ style: { size: 15, x: 25, y: 25 } });
+      const route = (options: OrthRouterOptions) => orth([5, 5], [25, 25], sourceNode, targetNode, [[5, 10]], options);
+
+      const defaultRoute = route({});
+      expect(route({ padding: 40 })).not.toEqual(defaultRoute);
+      expect(route({})).toEqual(defaultRoute);
     });
 
     it('getDirection', () => {
@@ -131,6 +141,17 @@ describe('router', () => {
   });
 
   describe('shortestPath', () => {
+    it('aStarSearch does not keep the options of a previous call', () => {
+      const sourceNode = new Rect({ style: { size: 20, x: 0, y: 0 } });
+      const targetNode = new Rect({ style: { size: 20, x: 200, y: 0 } });
+      const route = (options: ShortestPathRouterOptions) =>
+        aStarSearch(sourceNode, targetNode, [sourceNode, targetNode], options);
+
+      const defaultRoute = route({});
+      expect(route({ offset: 30, startDirections: ['bottom'], endDirections: ['bottom'] })).not.toEqual(defaultRoute);
+      expect(route({})).toEqual(defaultRoute);
+    });
+
     it('estimateCost', () => {
       expect(
         estimateCost(
