@@ -54,6 +54,16 @@ describe('DataController', () => {
     });
   });
 
+  it('setData applies a new data field when the previous field was undefined', () => {
+    const controller = new DataController();
+    controller.setData({ nodes: [{ id: 'node-1', data: { score: undefined } }] });
+    const [node] = controller.getNodeData();
+
+    controller.setData({ nodes: [{ ...node, data: { label: 'updated' } }] });
+
+    expect(controller.getNodeData()[0].data).toMatchObject({ label: 'updated' });
+  });
+
   it('addData', () => {
     const controller = new DataController();
 
