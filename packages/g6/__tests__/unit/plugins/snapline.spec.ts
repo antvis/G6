@@ -1,4 +1,4 @@
-import type { Graph, Node } from '@/src';
+import type { Graph, Node, Snapline } from '@/src';
 import { NodeEvent } from '@/src';
 import { pluginSnapline } from '@@/demos';
 import { createDemoGraph } from '../../utils';
@@ -6,7 +6,7 @@ import { createDemoGraph } from '../../utils';
 describe('plugin snapline', () => {
   let graph: Graph;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     graph = await createDemoGraph(pluginSnapline);
   });
 
@@ -88,7 +88,29 @@ describe('plugin snapline', () => {
     graph.emit(NodeEvent.DRAG_END, { target: node });
   });
 
-  afterAll(() => {
+  it('extends infinite snaplines to the viewport edges after zooming and panning', async () => {
+    graph.updatePlugin({ key: 'snapline', offset: Infinity });
+    graph.updateNodeData([{ id: 'node3', style: { x: 100, y: 100 } }]);
+    await graph.render();
+    await graph.zoomTo(2, false, [0, 0]);
+    await graph.translateBy([100, 60], false);
+
+    // @ts-expect-error access private property
+    const node = graph.context.element.getElement('node3');
+    graph.emit(NodeEvent.DRAG_START, { target: node, targetType: 'node' });
+    graph.emit(NodeEvent.DRAG, { target: node, dx: 0, dy: 0 });
+
+    // @ts-expect-error access private properties
+    const { horizontalLine, verticalLine } = graph.getPluginInstance<Snapline>('snapline');
+    expect(horizontalLine.style.visibility).toBe('visible');
+    expect(verticalLine.style.visibility).toBe('visible');
+    expect([horizontalLine.style.x1, verticalLine.style.y1]).toBeCloseTo([-50, -30]);
+    expect([horizontalLine.style.x2, verticalLine.style.y2]).toBeCloseTo([200, 220]);
+    graph.emit(NodeEvent.DRAG_END, { target: node });
+  });
+
+  afterEach(() => {
     graph.destroy();
   });
 });
+
