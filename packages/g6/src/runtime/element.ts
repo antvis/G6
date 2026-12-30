@@ -37,7 +37,7 @@ import { print } from '../utils/print';
 import { computeElementCallbackStyle } from '../utils/style';
 import { themeOf } from '../utils/theme';
 import { subtract } from '../utils/vector';
-import { setVisibility } from '../utils/visibility';
+import { setElementVisibility } from '../utils/visibility';
 import type { RuntimeContext } from './types';
 
 export class ElementController {
@@ -558,13 +558,13 @@ export class ElementController {
             // 会在 animation controller 中访问该缓存值 / The cached value will be accessed in the animation controller
             if (!hasCachedStyle(element, 'opacity')) cacheStyle(element, 'opacity');
             this.visibilityCache.set(element, exactStage === 'show' ? 'visible' : 'hidden');
-            if (exactStage === 'show') setVisibility(element, 'visible');
+            if (exactStage === 'show') setElementVisibility(element, 'visible');
           }
         },
         after: () => {
           const element = this.elementMap[id];
           if (stage === 'collapse') updateStyle(element, style);
-          if (exactStage === 'hide') setVisibility(element, this.visibilityCache.get(element));
+          if (exactStage === 'hide') setElementVisibility(element, this.visibilityCache.get(element));
           this.emit(new ElementLifeCycleEvent(GraphEvent.AFTER_ELEMENT_UPDATE, elementType, datum), context);
           element.onUpdate?.();
         },

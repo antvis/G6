@@ -1670,9 +1670,9 @@ export class Graph extends EventEmitter {
   }
 
   /**
-   * <zh/> 显示元素
+   * <zh/> 显示元素，保留单独隐藏的子图形的隐藏状态
    *
-   * <en/> Show element
+   * <en/> Show the element without revealing independently hidden child shapes
    * @param id - <zh/> 元素 ID | <en/> element ID
    * @param animation - <zh/> 是否启用动画 | <en/> whether to enable animation
    * @apiCategory element

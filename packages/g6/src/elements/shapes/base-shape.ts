@@ -9,7 +9,7 @@ import { subObject } from '../../utils/prefix';
 import { format } from '../../utils/print';
 import { getSubShapeStyle } from '../../utils/style';
 import { replaceTranslateInTransform } from '../../utils/transform';
-import { setVisibility } from '../../utils/visibility';
+import { setElementVisibility } from '../../utils/visibility';
 import { getExtension } from './../../registry/get';
 
 export interface BaseShapeStyleProps extends BaseStyleProps {}
@@ -241,7 +241,7 @@ export abstract class BaseShape<StyleProps extends BaseShapeStyleProps> extends 
 
   private setVisibility() {
     const { visibility } = this.attributes;
-    setVisibility(this, visibility);
+    setElementVisibility(this, visibility);
   }
 
   public destroy(): void {
