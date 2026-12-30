@@ -64,17 +64,17 @@ npx g6-ssr export -i [graph-options].json -o ./file -t pdf
 
 ### Register Custom G6 Extensions
 
-If you need to register custom extensions of G6, please use the `registry` function exported from `@antv/g6-ssr`.
+If you need to register custom extensions of G6, please use the `register` function exported from `@antv/g6-ssr`.
 
 ```js
-import { createGraph, registry } from '@antv/g6-ssr';
+import { createGraph, register } from '@antv/g6-ssr';
 import { BaseNode, ExtensionCategory } from '@antv/g6';
 
 class CustomNode extends BaseNode {
   // custom node
 }
 
-registry(ExtensionCategory.Node, 'custom-node', CustomNode);
+register(ExtensionCategory.NODE, 'custom-node', CustomNode);
 
 const graph = await createGraph({
   width: 500,
