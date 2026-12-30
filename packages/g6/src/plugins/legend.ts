@@ -291,12 +291,14 @@ export class Legend extends BasePlugin<LegendOptions> {
     const getElementModel = (data: ElementDatum[], type: ElementType) => {
       data.forEach((item) => {
         const { id } = item;
-        const value = get(item, ['data', getField(item)]);
+        // 分类值可能是数字或布尔值，而图例项的标签必须是字符串
+        // The value may be a number or a boolean, but the label of a legend item must be a string
+        const value = String(get(item, ['data', getField(item)]) ?? '');
         const marker = element?.getElementType(type, item) || 'circle';
         const style = getElementStyle(type, item);
         const color = (type === 'edge' ? style?.stroke : style?.fill) || '#1783ff';
 
-        if (id && value && value.replace(/\s+/g, '')) {
+        if (id && value.trim()) {
           this.setFieldMap(value, id, type);
           if (!items[value]) {
             items[value] = {
