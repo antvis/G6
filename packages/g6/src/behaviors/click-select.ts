@@ -227,13 +227,26 @@ export class ClickSelect extends BaseBehavior<ClickSelectOptions> {
           });
         }
       } else {
-        const targetState = states[target.id];
-        states[target.id] = targetState.filter((s) => s !== selectState && s !== neighborState);
-        if (!targetState.includes(unselectedState)) states[target.id].push(unselectedState);
+        states[target.id] = states[target.id].filter((s) => s !== selectState && s !== neighborState);
         neighbor.forEach((id) => {
           states[id] = states[id].filter((s) => s !== neighborState);
-          if (!states[id].includes(selectState)) states[id].push(unselectedState);
         });
+
+        if (unselectedState) {
+          if (Object.values(states).some((_states) => _states.includes(selectState))) {
+            [...click, ...neighbor].forEach((id) => {
+              if (!states[id].includes(selectState) && !states[id].includes(unselectedState)) {
+                states[id].push(unselectedState);
+              }
+            });
+          } else {
+            // 没有选中的元素时，清除所有元素的未选中状态
+            // Clear the unselected state of all elements when nothing is selected anymore
+            Object.keys(states).forEach((id) => {
+              states[id] = states[id].filter((s) => s !== unselectedState);
+            });
+          }
+        }
       }
     }
 
