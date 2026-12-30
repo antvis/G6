@@ -91,6 +91,7 @@ export class Contextmenu extends BasePlugin<ContextmenuOptions> {
   private $element!: HTMLElement;
 
   private targetElement: Element | null = null;
+  private requestId = 0;
 
   private wheelHandler = (e: WheelEvent) => {
     e.stopPropagation();
@@ -107,9 +108,6 @@ export class Contextmenu extends BasePlugin<ContextmenuOptions> {
     this.$element = createPluginContainer('contextmenu', false, { zIndex: '99' });
     const { className } = this.options;
     if (className) this.$element.classList.add(className);
-
-    // 阻止滚轮事件冒泡，防止触发画布的 zoom-canvas 拦截逻辑
-    this.$element.addEventListener('wheel', this.wheelHandler);
 
     const $container = this.context.canvas.getContainer();
     $container!.appendChild(this.$element);
@@ -132,7 +130,9 @@ export class Contextmenu extends BasePlugin<ContextmenuOptions> {
       return;
     }
 
+    const requestId = ++this.requestId;
     const content = await this.getDOMContent(event);
+    if (requestId !== this.requestId) return;
 
     if (content instanceof HTMLElement) {
       this.$element.innerHTML = '';
@@ -172,6 +172,7 @@ export class Contextmenu extends BasePlugin<ContextmenuOptions> {
    * <en/> Hide the contextmenu
    */
   public hide() {
+    this.requestId++;
     this.$element.style.display = 'none';
     this.targetElement = null;
   }
@@ -220,9 +221,12 @@ export class Contextmenu extends BasePlugin<ContextmenuOptions> {
     graph.on(`combo:${trigger}`, this.onTriggerEvent);
 
     document.addEventListener('click', this.onMenuItemClick);
+    // 阻止滚轮事件冒泡，防止触发画布的 zoom-canvas 拦截逻辑
+    this.$element.addEventListener('wheel', this.wheelHandler);
   }
 
   private unbindEvents() {
+    this.requestId++;
     const { graph } = this.context;
     const { trigger } = this.options;
 
