@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime.BLXQ4ufn.js";import{t}from"./react-dom.CUVI8c7i.js";var{render:n,unmountComponentAtNode:e}=r(t());function i(r,t){n(r,t)}function a(r){e(r)}export{i as render,a as unmount};
