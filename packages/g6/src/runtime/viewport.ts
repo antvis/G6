@@ -161,6 +161,19 @@ export class ViewportController {
     return clamp(mode === 'relative' ? currentZoom * scale : scale, ...zoomRange!);
   }
 
+  private getOriginOptions(options: TransformOptions) {
+    const { camera } = this;
+    const position = camera.getPosition() as Vector3;
+    const [x, y] = this.context.graph.getCanvasByViewport(options.origin!);
+    const ratio = 1 - this.getZoom() / this.getZoomOptions(options);
+    const delta: Vector3 = [(x - position[0]) * ratio, (y - position[1]) * ratio, 0];
+
+    return {
+      position: add(position, delta),
+      focalPoint: add(camera.getFocalPoint() as Vector3, delta),
+    };
+  }
+
   private transformResolver?: () => void;
 
   public async transform(options: TransformOptions, animation?: ViewportAnimationEffectTiming): Promise<void> {
@@ -184,6 +197,9 @@ export class ViewportController {
     if (translate) Object.assign(landmarkOptions, this.getTranslateOptions(options));
     if (isNumber(rotate)) Object.assign(landmarkOptions, this.getRotateOptions(options));
     if (isNumber(scale)) Object.assign(landmarkOptions, { zoom: this.getZoomOptions(options) });
+    // 带动画缩放时，移动相机使 origin 下的画布点保持不动
+    // When zooming with animation, move the camera so that the canvas point under the origin stays in place
+    if (!rotate && scale && !translate && origin) Object.assign(landmarkOptions, this.getOriginOptions(options));
 
     if (_animation) {
       emit(graph, new AnimateEvent(GraphEvent.BEFORE_ANIMATE, AnimationType.TRANSFORM, null, options));
