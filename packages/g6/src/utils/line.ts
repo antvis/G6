@@ -30,21 +30,22 @@ export function isLinesParallel(l1: LineSegment, l2: LineSegment): boolean {
  * @returns <zh/> 交点 | <en/> intersection
  */
 export function getLinesIntersection(l1: LineSegment, l2: LineSegment, extended = false): Point | undefined {
-  if (isLinesParallel(l1, l2)) return undefined;
-
   const [p1, p2] = l1;
   const [p3, p4] = l2;
+  const dx1 = p2[0] - p1[0];
+  const dy1 = p2[1] - p1[1];
+  const dx2 = p4[0] - p3[0];
+  const dy2 = p4[1] - p3[1];
+  const denominator = dx1 * dy2 - dy1 * dx2;
+  if (denominator === 0) return undefined;
 
-  const t =
-    ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) /
-    ((p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]));
-
-  const u =
-    p4[0] - p3[0]
-      ? (p1[0] - p3[0] + t * (p2[0] - p1[0])) / (p4[0] - p3[0])
-      : (p1[1] - p3[1] + t * (p2[1] - p1[1])) / (p4[1] - p3[1]);
+  // Compute both parameters directly so rounding t cannot push u past an endpoint.
+  const dx = p3[0] - p1[0];
+  const dy = p3[1] - p1[1];
+  const t = (dx * dy2 - dy * dx2) / denominator;
+  const u = (dx * dy1 - dy * dx1) / denominator;
 
   if (!extended && (!isBetween(t, 0, 1) || !isBetween(u, 0, 1))) return undefined;
 
-  return [p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])];
+  return [p1[0] + t * dx1, p1[1] + t * dy1];
 }
