@@ -1757,6 +1757,7 @@ export class Graph extends EventEmitter {
     const { model } = this.context;
     const zIndexes: Record<ID, number> = {};
     const frontZIndexes = model.getFrontZIndexes(ids);
+    const externalEdges = new Map<EdgeData, number>();
 
     ids.map((_id) => {
       const zIndex = frontZIndexes.get(_id)!;
@@ -1769,12 +1770,25 @@ export class Graph extends EventEmitter {
           zIndexes[idOf(combo)] = this.getElementZIndex(idOf(combo)) + delta;
         });
 
-        const { internal } = getSubgraphRelatedEdges(descendants.map(idOf), (id) => model.getRelatedEdgesData(id));
+        const { internal, external } = getSubgraphRelatedEdges(descendants.map(idOf), (id) =>
+          model.getRelatedEdgesData(id),
+        );
         internal.forEach((edge) => {
           const edgeId = idOf(edge);
           zIndexes[edgeId] = this.getElementZIndex(edgeId) + delta;
         });
+        external.forEach((edge) => externalEdges.set(edge, Math.max(delta, externalEdges.get(edge) ?? 0)));
       } else zIndexes[_id] = zIndex;
+    });
+
+    // 连接到 combo 外部的边随 combo 一起提升，否则会被 combo 遮挡，但不超过其较高的端点
+    // Edges that leave the combo rise with it, otherwise it would cover them, but they stay below their higher end
+    externalEdges.forEach((delta, edge) => {
+      const edgeId = idOf(edge);
+      if (ids.includes(edgeId)) return;
+      const zIndex = this.getElementZIndex(edgeId);
+      const [source, target] = [edge.source, edge.target].map((end) => zIndexes[end] ?? this.getElementZIndex(end));
+      zIndexes[edgeId] = Math.max(zIndex, Math.min(zIndex + delta, Math.max(source, target) - 1));
     });
 
     await this.setElementZIndex(zIndexes);

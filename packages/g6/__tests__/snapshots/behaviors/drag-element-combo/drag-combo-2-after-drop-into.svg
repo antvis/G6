@@ -12,12 +12,6 @@
             </g>
           </g>
         </g>
-        <g fill="none">
-          <g>
-            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="m166.845 69.1074-103.69 71.7852" class="key"/>
-            <path fill="none" stroke="transparent" stroke-width="3" d="m288.6863 211.3137-77.3726 77.3726" class="key"/>
-          </g>
-        </g>
         <g fill="none" transform="matrix(1 0 0 1 50 150)">
           <g>
             <circle r="16" fill="rgba(23,131,255,1)" stroke="rgba(0,0,0,1)" stroke-width="0" class="key"/>
@@ -42,6 +36,12 @@
           <g>
             <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="m197.3696 164.2177-14.7392-88.4354" class="key"/>
             <path fill="none" stroke="transparent" stroke-width="3" d="m130.4789 112.091 96.9878 111.909" class="key"/>
+          </g>
+        </g>
+        <g fill="none">
+          <g>
+            <path fill="none" stroke="rgba(153,173,209,1)" stroke-width="1" d="m166.845 69.1074-103.69 71.7852" class="key"/>
+            <path fill="none" stroke="transparent" stroke-width="3" d="m288.6863 211.3137-77.3726 77.3726" class="key"/>
           </g>
         </g>
         <g fill="none" transform="matrix(1 0 0 1 180 60)">
