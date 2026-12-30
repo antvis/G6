@@ -6,7 +6,7 @@ import { COMBO_KEY, GraphEvent, TREE_KEY } from '../constants';
 import { BaseLayout } from '../layouts';
 import { AntVLayout } from '../layouts/types';
 import { getExtension } from '../registry/get';
-import type { GraphData, LayoutOptions, NodeData } from '../spec';
+import type { EdgeData, GraphData, LayoutOptions, NodeData } from '../spec';
 import type { STDLayoutOptions } from '../spec/layout';
 import type { DrawData } from '../transforms/types';
 import type { ID, TreeData } from '../types';
@@ -29,6 +29,8 @@ export class LayoutController {
   private instances: BaseLayout[] = [];
 
   private animationResult?: IAnimation | null;
+
+  private layoutControlPoints = new Map<ID, unknown>();
 
   private get presetOptions() {
     return {
@@ -65,19 +67,20 @@ export class LayoutController {
     const { add } = data;
     emit(graph, new GraphLifeCycleEvent(GraphEvent.BEFORE_LAYOUT, { type: 'pre' }));
     const simulate = await this.context.layout?.simulate();
-    simulate?.nodes?.forEach((l) => {
+    const layoutResult = simulate ? this.normalizeLayoutControlPoints(simulate) : undefined;
+    layoutResult?.nodes?.forEach((l) => {
       const id = idOf(l);
       const node = add.nodes.get(id);
       model.syncNodeLikeDatum(l);
       if (node) Object.assign(node.style!, l.style);
     });
-    simulate?.edges?.forEach((l) => {
+    layoutResult?.edges?.forEach((l) => {
       const id = idOf(l);
       const edge = add.edges.get(id);
       model.syncEdgeDatum(l);
       if (edge) Object.assign(edge.style!, l.style);
     });
-    simulate?.combos?.forEach((l) => {
+    layoutResult?.combos?.forEach((l) => {
       const id = idOf(l);
       const combo = add.combos.get(id);
       model.syncNodeLikeDatum(l);
@@ -103,13 +106,14 @@ export class LayoutController {
       const options = pipeline[index];
       const data = this.getLayoutData(options);
       const opts = { ...this.presetOptions, ...options };
+      const edgeIds = new Set(data.edges?.map(idOf));
 
       emit(graph, new GraphLifeCycleEvent(GraphEvent.BEFORE_STAGE_LAYOUT, { options: opts, index }));
       const result = await this.stepLayout(data, opts, index);
       emit(graph, new GraphLifeCycleEvent(GraphEvent.AFTER_STAGE_LAYOUT, { options: opts, index }));
 
       if (!options.animation) {
-        this.updateElementPosition(result, false);
+        this.updateElementPosition(result, false, edgeIds);
       }
     }
     emit(graph, new GraphLifeCycleEvent(GraphEvent.AFTER_LAYOUT, { type: 'post' }));
@@ -161,13 +165,15 @@ export class LayoutController {
     this.instances[index] = layout;
     this.instance = layout;
 
+    const edgeIds = new Set(data.edges?.map(idOf));
+
     if (isLayoutWithIterations(layout)) {
       // 有动画，基于布局迭代 tick 更新位置 / Update position based on layout iteration tick
       if (animation) {
         return await layout.execute(data, {
           animate: true,
           maxIteration: iterations,
-          onTick: (tickData: GraphData) => this.updateElementPosition(tickData, false),
+          onTick: (tickData: GraphData) => this.updateElementPosition(tickData, false, edgeIds),
         });
       }
 
@@ -181,7 +187,7 @@ export class LayoutController {
     const layoutResult = await layout.execute(data);
 
     if (animation) {
-      const animationResult = this.updateElementPosition(layoutResult, animation);
+      const animationResult = this.updateElementPosition(layoutResult, animation, edgeIds);
       await animationResult?.finished;
     }
     return layoutResult;
@@ -236,11 +242,12 @@ export class LayoutController {
     applyTreeLayoutOffset(layoutResult, offset);
 
     if (animation) {
+      const edgeIds = new Set(edges.map(idOf));
       // 先将所有节点移动到根节点位置 / Move all nodes to the root node position first
       applyTreeLayoutOffset(layoutPreset, offset);
-      this.updateElementPosition(layoutPreset, false);
+      this.updateElementPosition(layoutPreset, false, edgeIds);
 
-      const animationResult = this.updateElementPosition(layoutResult, animation);
+      const animationResult = this.updateElementPosition(layoutResult, animation, edgeIds);
       await animationResult?.finished;
     }
 
@@ -381,10 +388,95 @@ export class LayoutController {
     return layout as unknown as BaseLayout;
   }
 
-  private updateElementPosition(layoutResult: GraphData, animation: boolean) {
+  /**
+   * Track layout-owned controlPoints so subsequent layouts clear stale ones
+   * without overwriting user-supplied controlPoints.
+   * @param layoutResult - Layout result data to normalize
+   * @param edgeIds - Edge IDs included in the current layout pass
+   * @returns Normalized layout result data
+   */
+  private normalizeLayoutControlPoints(layoutResult: GraphData, edgeIds?: Set<ID>): GraphData {
+    const { model } = this.context;
+    const seenEdgeIds = new Set<ID>();
+    const nextEdges: EdgeData[] = [];
+    let modified = false;
+
+    const isOwnedByLayout = (id: ID): boolean => {
+      if (!this.layoutControlPoints.has(id) || !model.hasEdge(id)) return false;
+      return model.getEdgeDatum(id).style?.controlPoints === this.layoutControlPoints.get(id);
+    };
+
+    layoutResult.edges?.forEach((edge) => {
+      const id = idOf(edge);
+      seenEdgeIds.add(id);
+
+      const hasControlPoints = !!edge.style && 'controlPoints' in edge.style;
+      const controlPoints = hasControlPoints ? edge.style!.controlPoints : undefined;
+
+      if (Array.isArray(controlPoints) && controlPoints.length > 0) {
+        this.layoutControlPoints.set(id, controlPoints);
+        nextEdges.push(edge);
+        return;
+      }
+
+      if (isOwnedByLayout(id)) {
+        this.layoutControlPoints.delete(id);
+        if (!hasControlPoints || controlPoints === undefined) {
+          modified = true;
+          nextEdges.push({ ...edge, style: { ...edge.style, controlPoints: [] } });
+        } else {
+          nextEdges.push(edge);
+        }
+        return;
+      }
+
+      this.layoutControlPoints.delete(id);
+
+      if (
+        hasControlPoints &&
+        (controlPoints === undefined || (Array.isArray(controlPoints) && controlPoints.length === 0))
+      ) {
+        modified = true;
+        const { controlPoints: _, ...restStyle } = edge.style!;
+        const hasOtherKeys = Object.keys(edge).some((key) => !['id', 'source', 'target', 'style'].includes(key));
+        if (Object.keys(restStyle).length > 0 || hasOtherKeys) {
+          nextEdges.push({ ...edge, style: restStyle });
+        }
+        return;
+      }
+
+      nextEdges.push(edge);
+    });
+
+    this.layoutControlPoints.forEach((previous, id) => {
+      if (seenEdgeIds.has(id)) return;
+      if (!model.hasEdge(id)) {
+        this.layoutControlPoints.delete(id);
+        return;
+      }
+      if (edgeIds && !edgeIds.has(id)) return;
+
+      const edgeDatum = model.getEdgeDatum(id);
+      this.layoutControlPoints.delete(id);
+      if (edgeDatum.style?.controlPoints === previous) {
+        modified = true;
+        nextEdges.push({
+          id,
+          source: edgeDatum.source,
+          target: edgeDatum.target,
+          style: { controlPoints: [] },
+        });
+      }
+    });
+
+    if (!modified) return layoutResult;
+    return { ...layoutResult, edges: nextEdges };
+  }
+
+  private updateElementPosition(layoutResult: GraphData, animation: boolean, edgeIds?: Set<ID>) {
     const { model, element } = this.context;
     if (!element) return null;
-    model.updateData(layoutResult);
+    model.updateData(this.normalizeLayoutControlPoints(layoutResult, edgeIds));
 
     return element.draw({ animation, silence: true });
   }
@@ -396,6 +488,7 @@ export class LayoutController {
     this.instance = undefined;
     this.instances = [];
     this.animationResult = undefined;
+    this.layoutControlPoints.clear();
   }
 }
 
