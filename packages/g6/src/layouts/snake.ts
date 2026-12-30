@@ -90,56 +90,9 @@ export class SnakeLayout extends BaseLayout {
     );
   }
 
-  /**
-   * Validates the graph data to ensure it meets the requirements for linear arrangement.
-   * @param data - Graph data
-   * @returns false if the graph is not connected, has more than one source or sink node, or contains cycles.
-   */
-  private validate(data: GraphData): boolean {
-    const { nodes = [], edges = [] } = data;
-    const inDegree: { [key: ID]: number } = {};
-    const outDegree: { [key: ID]: number } = {};
-    const adjList: { [key: ID]: ID[] } = {};
-
-    nodes.forEach((node) => {
-      inDegree[node.id] = 0;
-      outDegree[node.id] = 0;
-      adjList[node.id] = [];
-    });
-
-    edges.forEach((edge) => {
-      inDegree[edge.target]++;
-      outDegree[edge.source]++;
-      adjList[edge.source].push(edge.target);
-    });
-
-    // 检查图是否连通
-    // Check if the graph is connected
-    const visited: Set<ID> = new Set();
-    const dfs = (nodeId: ID) => {
-      if (visited.has(nodeId)) return;
-      visited.add(nodeId);
-      adjList[nodeId].forEach(dfs);
-    };
-    dfs(nodes[0].id);
-    if (visited.size !== nodes.length) return false;
-
-    // 检查是否有且仅有一个源节点和一个汇节点
-    // Check if there is exactly one source node and one sink node
-    const sourceNodes = nodes.filter((node) => inDegree[node.id] === 0);
-    const sinkNodes = nodes.filter((node) => outDegree[node.id] === 0);
-    if (sourceNodes.length !== 1 || sinkNodes.length !== 1) return false;
-
-    // 检查中间节点是否只有一个前驱和一个后继
-    // Check if the middle nodes have only one predecessor and one successor
-    const middleNodes = nodes.filter((node) => inDegree[node.id] === 1 && outDegree[node.id] === 1);
-    if (middleNodes.length !== nodes.length - 2) return false;
-
-    return true;
-  }
-
   async execute(model: GraphData, options?: SnakeLayoutOptions): Promise<GraphData> {
-    if (!this.validate(model)) return model;
+    const path = getPathNodes(model);
+    if (!path) return model;
 
     const {
       nodeSize: propNodeSize,
@@ -162,9 +115,9 @@ export class SnakeLayout extends BaseLayout {
     if (rowSep === Infinity || rowSep < 0) rowSep = 0;
     if (colSep === Infinity || colSep < 0) colSep = 0;
 
-    const sortedNodes = sortBy ? model.nodes?.sort(sortBy) : topologicalSort(model);
+    const sortedNodes = sortBy ? model.nodes!.slice().sort(sortBy) : path;
 
-    const nodes = (sortedNodes || []).map((node, index) => {
+    const nodes = sortedNodes.map((node, index) => {
       const rowIndex = Math.floor(index / cols);
       const colIndex = index % cols;
 
@@ -190,46 +143,32 @@ export class SnakeLayout extends BaseLayout {
 }
 
 /**
- * Topological sorting. The nodes are sorted according to the order of the paths(from the start node to the end node).
+ * Follow the unique source-to-sink path, or leave non-linear input unchanged.
  * @param data - Graph data
- * @returns Sorted nodes
+ * @returns The nodes in path order for a single directed chain.
  */
-function topologicalSort(data: GraphData): NodeData[] {
+function getPathNodes(data: GraphData): NodeData[] | undefined {
   const { nodes = [], edges = [] } = data;
-  const inDegree: { [key: ID]: number } = {};
-  const adjList: { [key: ID]: ID[] } = {};
+  if (nodes.length < 2 || edges.length !== nodes.length - 1) return;
 
-  nodes.forEach((node) => {
-    inDegree[node.id] = 0;
-    adjList[node.id] = [];
-  });
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  if (byId.size !== nodes.length) return;
 
-  edges.forEach((edge) => {
-    inDegree[edge.target]++;
-    adjList[edge.source].push(edge.target);
-  });
-
-  const queue: ID[] = [];
-  const sortedNodes: NodeData[] = [];
-
-  nodes.forEach((node) => {
-    if (inDegree[node.id] === 0) {
-      queue.push(node.id);
-    }
-  });
-
-  while (queue.length > 0) {
-    const nodeId = queue.shift()!;
-    const node = nodes.find((n) => n.id === nodeId)!;
-    sortedNodes.push(node);
-
-    adjList[nodeId].forEach((neighbor) => {
-      inDegree[neighbor]--;
-      if (inDegree[neighbor] === 0) {
-        queue.push(neighbor);
-      }
-    });
+  const next = new Map<ID, NodeData>();
+  const targets = new Set<ID>();
+  for (const { source, target } of edges) {
+    const neighbor = byId.get(target);
+    if (!neighbor || !byId.has(source) || next.has(source) || targets.has(target)) return;
+    next.set(source, neighbor);
+    targets.add(target);
   }
 
-  return sortedNodes;
+  // Each target has one predecessor, so a cycle can only be disconnected.
+  const path: NodeData[] = [];
+  let current = nodes.find((node) => !targets.has(node.id));
+  while (current) {
+    path.push(current);
+    current = next.get(current.id);
+  }
+  return path.length === nodes.length ? path : undefined;
 }
