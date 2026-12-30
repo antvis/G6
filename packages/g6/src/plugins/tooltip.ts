@@ -47,6 +47,8 @@ export interface TooltipOptions
   onOpenChange: (open: boolean) => void;
 }
 
+const TOOLTIP_HIDE_DELAY = 150;
+
 /**
  * <zh/> 提示框插件
  *
@@ -68,6 +70,8 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
   private currentTarget: string | null = null;
   private tooltipElement: TooltipComponent | null = null;
   private container: HTMLElement | null = null;
+  private isPointerInTooltip = false;
+  private hideTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(context: RuntimeContext, options: TooltipOptions) {
     super(context, Object.assign({}, Tooltip.defaultOptions, options));
@@ -114,8 +118,11 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
    */
   public update(options: Partial<TooltipOptions>) {
     this.unbindEvents();
+    this.clearHideTimer();
+    this.isPointerInTooltip = false;
     super.update(options);
     if (this.tooltipElement) {
+      this.unbindTooltipEvents(this.tooltipElement);
       this.container?.removeChild(this.tooltipElement.HTMLTooltipElement);
     }
     this.tooltipElement = this.initTooltip();
@@ -181,7 +188,9 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
    */
   public onPointerMove = (event: IElementEvent) => {
     const { target } = event;
-    if (!this.currentTarget || target.id === this.currentTarget) {
+    if (!this.currentTarget) return;
+    if (target.id === this.currentTarget) {
+      this.clearHideTimer();
       return;
     }
     this.show(event);
@@ -202,12 +211,82 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
    * @param event - <zh/> 目标元素 | <en/> target element
    */
   public onCanvasMove = (event: IElementEvent) => {
-    this.hide(event);
+    if (!this.options.enterable) {
+      this.hide(event);
+      return;
+    }
+    if (!this.currentTarget) return;
+    if (this.isPointerInTooltip || (event.client && this.isPointInTooltip(event.client.x, event.client.y))) {
+      this.clearHideTimer();
+      return;
+    }
+    this.scheduleHide(event);
   };
 
   private onPointerOver = (event: IElementEvent) => {
     this.show(event);
   };
+
+  private onTooltipPointerEnter = () => {
+    if (!this.options.enterable) return;
+    this.isPointerInTooltip = true;
+    this.clearHideTimer();
+  };
+
+  private onTooltipPointerLeave = () => {
+    this.isPointerInTooltip = false;
+    if (!this.options.enterable || !this.currentTarget) return;
+    if (this.options.trigger === 'hover') {
+      this.scheduleHide();
+    }
+  };
+
+  private clearHideTimer() {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+  }
+
+  private scheduleHide(event?: IElementEvent) {
+    if (this.hideTimer !== null) return;
+    this.hideTimer = setTimeout(() => {
+      this.hideTimer = null;
+      if (this.isPointerInTooltip || !this.currentTarget) return;
+      if (event?.client && this.isPointInTooltip(event.client.x, event.client.y)) return;
+      this.forceHide();
+    }, TOOLTIP_HIDE_DELAY);
+  }
+
+  private isPointInTooltip(x: number, y: number): boolean {
+    const el = this.tooltipElement?.HTMLTooltipElement;
+    if (!el) return false;
+    const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
+    if (width === 0 && height === 0) return false;
+    return x >= left && x <= right && y >= top && y <= bottom;
+  }
+
+  private forceHide() {
+    this.clearHideTimer();
+    this.options.onOpenChange?.(false);
+    // Pass (-Infinity, -Infinity) so TooltipComponent.hide() always hides even when
+    // enterable is true and the tooltip rect covers (0, 0) (e.g. top-left or jsdom).
+    this.tooltipElement?.hide(-Infinity, -Infinity);
+    this.currentTarget = null;
+  }
+
+  private bindTooltipEvents(tooltipElement: TooltipComponent) {
+    const el = tooltipElement.HTMLTooltipElement;
+    el.addEventListener('pointerenter', this.onTooltipPointerEnter);
+    el.addEventListener('pointerleave', this.onTooltipPointerLeave);
+  }
+
+  private unbindTooltipEvents(tooltipElement: TooltipComponent | null) {
+    if (!tooltipElement) return;
+    const el = tooltipElement.HTMLTooltipElement;
+    el.removeEventListener('pointerenter', this.onTooltipPointerEnter);
+    el.removeEventListener('pointerleave', this.onTooltipPointerLeave);
+  }
 
   /**
    * <zh/> 显示目标元素的提示框
@@ -249,6 +328,8 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
       target: { id },
     } = event;
     if (isToBeDestroyed(event.target)) return;
+
+    this.clearHideTimer();
 
     const targetType = this.context.graph.getElementType(id);
     const { getContent, title } = this.options;
@@ -315,20 +396,21 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
   public hide = (event?: IElementEvent) => {
     // if e is undefined, hide the tooltip， external call
     if (!event) {
-      this.options.onOpenChange?.(false);
-      this.tooltipElement?.hide();
-      this.currentTarget = null;
+      this.forceHide();
       return;
     }
     if (!this.tooltipElement) return;
     // No target node: tooltip has been hidden. No need for duplicated call.
-    if (!this.currentTarget) return;
-    const {
-      client: { x, y },
-    } = event;
-    this.options.onOpenChange?.(false);
-    this.tooltipElement.hide(x, y);
-    this.currentTarget = null;
+    if (!this.currentTarget) {
+      this.clearHideTimer();
+      return;
+    }
+    const { client } = event;
+    if (this.options.enterable && (this.isPointerInTooltip || (client && this.isPointInTooltip(client.x, client.y)))) {
+      this.clearHideTimer();
+      return;
+    }
+    this.forceHide();
   };
 
   private get tooltipStyleProps() {
@@ -358,6 +440,7 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
       className: 'tooltip',
       style: this.tooltipStyleProps,
     });
+    this.bindTooltipEvents(tooltipElement);
     this.container?.appendChild(tooltipElement.HTMLTooltipElement);
     return tooltipElement;
   };
@@ -370,7 +453,10 @@ export class Tooltip extends BasePlugin<TooltipOptions> {
    */
   public destroy(): void {
     this.unbindEvents();
+    this.clearHideTimer();
+    this.isPointerInTooltip = false;
     if (this.tooltipElement) {
+      this.unbindTooltipEvents(this.tooltipElement);
       this.container?.removeChild(this.tooltipElement.HTMLTooltipElement);
     }
     super.destroy();
