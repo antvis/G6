@@ -4,8 +4,8 @@ import { behaviorDragCanvas } from '@@/demos';
 import { createDemoGraph, createGraph, dispatchCanvasEvent, sleep } from '@@/utils';
 
 // jsdom has no PointerEvent, and the pointer tracker only reads clientX, clientY and buttons.
-const pointerMoveTo = (clientX: number, clientY: number) =>
-  document.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY, buttons: 1 }));
+const pointerEvent = (type: string, clientX: number, clientY: number, buttons = 1) =>
+  document.dispatchEvent(new MouseEvent(type, { clientX, clientY, buttons }));
 
 describe('behavior drag canvas', () => {
   let graph: Graph;
@@ -233,18 +233,25 @@ describe('behavior drag canvas', () => {
     dispatchCanvasEvent(graph, CommonEvent.DRAG_START, { targetType: 'canvas', client: { x: 100, y: 100 } });
     // Inside the canvas the drag event moves the canvas, the tracker must not move it again.
     dispatchCanvasEvent(graph, CommonEvent.DRAG, { dx: 20, dy: 10, targetType: 'canvas' });
-    pointerMoveTo(120, 110);
+    pointerEvent('pointermove', 120, 110);
     expect(graph.getPosition()).toBeCloseTo([x + 20, y + 10]);
     dispatchCanvasEvent(graph, CommonEvent.DRAG_END);
 
     // A drag that leaves the canvas right away is measured from where it started.
     dispatchCanvasEvent(graph, CommonEvent.DRAG_START, { targetType: 'canvas', client: { x: 480, y: 460 } });
-    pointerMoveTo(600, 460);
+    pointerEvent('pointermove', 600, 460);
     expect(graph.getPosition()).toBeCloseTo([x + 140, y + 10]);
 
     // After the drag ends the tracker is gone.
     dispatchCanvasEvent(graph, CommonEvent.DRAG_END);
-    pointerMoveTo(640, 460);
+    pointerEvent('pointermove', 640, 460);
+    expect(graph.getPosition()).toBeCloseTo([x + 140, y + 10]);
+
+    // A release that G never reports as a dragend still ends the drag.
+    dispatchCanvasEvent(graph, CommonEvent.DRAG_START, { targetType: 'canvas', client: { x: 480, y: 460 } });
+    pointerEvent('pointerup', 600, 460, 0);
+    expect(graph.getCanvas().getConfig().cursor).toBe('default');
+    pointerEvent('pointermove', 640, 460);
     expect(graph.getPosition()).toBeCloseTo([x + 140, y + 10]);
   });
 });

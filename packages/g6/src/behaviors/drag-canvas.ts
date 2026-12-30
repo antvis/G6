@@ -147,7 +147,13 @@ export class DragCanvas extends BaseBehavior<DragCanvasOptions> {
     this.context.canvas.setCursor('grabbing');
     // G emits no drag events once the pointer leaves the canvas.
     this.stopTracking?.();
-    this.stopTracking = trackPointerOutsideCanvas(this.context.canvas, event.client, this.translateByMovement);
+    this.stopTracking = trackPointerOutsideCanvas(
+      this.context.canvas,
+      event.client,
+      event.pointerId,
+      this.translateByMovement,
+      this.onDragEnd,
+    );
   };
 
   private onDrag = (event: IDragEvent) => {

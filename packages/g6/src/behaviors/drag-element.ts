@@ -281,8 +281,12 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
     if (this.options.shadow) this.createShadow(this.target);
 
     // G emits no drag events once the pointer leaves the canvas.
-    this.stopTracking = trackPointerOutsideCanvas(this.context.canvas, event.client, (dx, dy) =>
-      this.onDrag({ dx, dy }),
+    this.stopTracking = trackPointerOutsideCanvas(
+      this.context.canvas,
+      event.client,
+      event.pointerId,
+      (dx, dy) => this.onDrag({ dx, dy }),
+      this.onDragEnd,
     );
   }
 

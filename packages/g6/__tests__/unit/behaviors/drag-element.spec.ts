@@ -4,8 +4,8 @@ import { behaviorDragNode } from '@@/demos';
 import { createDemoGraph } from '@@/utils';
 
 // jsdom has no PointerEvent, and the pointer tracker only reads clientX, clientY and buttons.
-const pointerMoveTo = (clientX: number, clientY: number) =>
-  document.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY, buttons: 1 }));
+const pointerEvent = (type: string, clientX: number, clientY: number, buttons = 1) =>
+  document.dispatchEvent(new MouseEvent(type, { clientX, clientY, buttons }));
 
 describe('behavior drag element', () => {
   let graph: Graph;
@@ -101,18 +101,25 @@ describe('behavior drag element', () => {
     graph.emit(NodeEvent.DRAG_START, { target, targetType: 'node', client: { x: 100, y: 100 } });
     // Inside the canvas the drag event moves the node, the tracker must not move it again.
     graph.emit(NodeEvent.DRAG, { target, dx: 20, dy: 10 });
-    pointerMoveTo(120, 110);
+    pointerEvent('pointermove', 120, 110);
     expect(position()).toBeCloseTo([x + 20, y + 10, 0]);
     graph.emit(NodeEvent.DRAG_END);
 
     // A drag that leaves the canvas right away is measured from where it started.
     graph.emit(NodeEvent.DRAG_START, { target, targetType: 'node', client: { x: 480, y: 460 } });
-    pointerMoveTo(600, 460);
+    pointerEvent('pointermove', 600, 460);
     expect(position()).toBeCloseTo([x + 140, y + 10, 0]);
 
     // After the drag ends the tracker is gone.
     graph.emit(NodeEvent.DRAG_END);
-    pointerMoveTo(640, 460);
+    pointerEvent('pointermove', 640, 460);
+    expect(position()).toBeCloseTo([x + 140, y + 10, 0]);
+
+    // A release that G never reports as a dragend still ends the drag.
+    graph.emit(NodeEvent.DRAG_START, { target, targetType: 'node', client: { x: 480, y: 460 } });
+    pointerEvent('pointerup', 600, 460, 0);
+    expect(graph.getCanvas().getConfig().cursor).toBe('grab');
+    pointerEvent('pointermove', 640, 460);
     expect(position()).toBeCloseTo([x + 140, y + 10, 0]);
   });
 });
