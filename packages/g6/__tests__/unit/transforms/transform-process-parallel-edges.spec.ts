@@ -1,5 +1,14 @@
 import type { Graph } from '@/src';
-import { getParallelEdges, groupByEndpoints, isParallelEdges } from '@/src/transforms/process-parallel-edges';
+import { DataController } from '@/src/runtime/data';
+import type { RuntimeContext } from '@/src/runtime/types';
+import {
+  getParallelEdges,
+  groupByEndpoints,
+  isParallelEdges,
+  ProcessParallelEdges,
+} from '@/src/transforms/process-parallel-edges';
+import type { DrawData } from '@/src/transforms/types';
+import { idOf } from '@/src/utils/id';
 import { transformProcessParallelEdges } from '@@/demos';
 import { createDemoGraph } from '@@/utils';
 
@@ -107,5 +116,45 @@ describe('transform-process-parallel-edges', () => {
       ]),
     );
     expect(res.reverses).toEqual({ 'node2|node1|1': true });
+  });
+
+  it('groupByEndpoints with different actual ends sharing a key', () => {
+    const edge = (id: string, source: string, target: string) => ({
+      id,
+      source,
+      target,
+      style: { sourceNode: source, targetNode: target },
+    });
+    const edges = [edge('e1', 'a-b', 'c'), edge('e2', 'a', 'b-c'), edge('e3', 'b-c', 'a'), edge('e4', 'c', 'a-b')];
+    const { edgeMap, reverses } = groupByEndpoints(new Map(edges.map((e) => [e.id, e])));
+
+    expect([...edgeMap].map(([key, group]) => [key, group.map(idOf)])).toEqual([['a-b-c', ['e1', 'e4', 'e2', 'e3']]]);
+    expect(reverses).toEqual({ 'c|a-b|1': true, 'b-c|a|3': true });
+  });
+
+  it('scans the edges a fixed number of times regardless of how many edges are drawn', () => {
+    const countScans = (count: number) => {
+      const model = new DataController();
+      const edges = Array.from({ length: count }, (_, i) => ({ id: `edge${i}`, source: 'node1', target: 'node2' }));
+      model.addData({ nodes: [{ id: 'node1' }, { id: 'node2' }], edges });
+
+      const procedure = () => ({ nodes: new Map(), edges: new Map(), combos: new Map() });
+      const input: DrawData = { add: procedure(), update: procedure(), remove: procedure() };
+      edges.forEach((edge) => input.add.edges.set(edge.id, { ...edge }));
+
+      const getEdgeData = jest.spyOn(model, 'getEdgeData');
+      const getElementDataById = jest.spyOn(model, 'getElementDataById');
+      new ProcessParallelEdges({ model } as RuntimeContext, {
+        type: 'process-parallel-edges',
+        mode: 'bundle',
+      }).beforeDraw(input);
+
+      expect([...input.add.edges.keys()]).toEqual(edges.map(idOf));
+      // 每条边查找两次端点 | Two end lookups per edge
+      expect(getElementDataById).toHaveBeenCalledTimes(count * 2);
+      return getEdgeData.mock.calls.length;
+    };
+
+    expect(countScans(20)).toBe(countScans(2));
   });
 });
