@@ -100,6 +100,15 @@ describe('data', () => {
     expect(isEmptyData({ combos: [{ id: 'combo-1' }] })).toBe(false);
   });
 
+  it('distinguishes missing keys from keys with undefined values', () => {
+    const original = { data: { score: undefined } };
+    const modified = { data: { label: 'updated' } };
+
+    expect(isElementDataEqual(original, modified)).toBe(false);
+    expect(isElementDataEqual(modified, original)).toBe(false);
+    expect(isElementDataEqual(original, { data: { score: undefined } })).toBe(true);
+  });
+
   it('isElementDataEqual', () => {
     expect(isElementDataEqual({ id: 'node-1' }, { id: 'node-1' })).toBe(true);
     expect(isElementDataEqual({ id: 'node-1' }, { id: 'node-2' })).toBe(false);

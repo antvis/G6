@@ -100,7 +100,7 @@ export function isElementDataEqual(original: Partial<ElementDatum> = {}, modifie
     const keys1 = Object.keys(obj1);
     const keys2 = Object.keys(obj2);
     if (keys1.length !== keys2.length) return false;
-    return keys1.every((key) => obj1[key] === obj2[key]);
+    return keys1.every((key) => Object.prototype.hasOwnProperty.call(obj2, key) && obj1[key] === obj2[key]);
   };
 
   if (!isObjectEqual(originalAttrs, modifiedAttrs)) return false;
