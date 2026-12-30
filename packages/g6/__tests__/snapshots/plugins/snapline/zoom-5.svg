@@ -34,7 +34,7 @@
         </g>
       </g>
       <g>
-        <line x1="0" x2="500" y1="300" y2="300" fill="none" stroke="rgba(23,199,111,1)" stroke-width=".4" visibility="visible"/>
+        <line x1="240" x2="340" y1="300" y2="300" fill="none" stroke="rgba(23,199,111,1)" stroke-width=".4" visibility="visible"/>
       </g>
       <g>
         <line x1="100" x2="100" y1="0" y2="500" fill="none" stroke="rgba(240,143,86,1)" stroke-width="2" visibility="hidden"/>
@@ -42,3 +42,4 @@
     </g>
   </g>
 </svg>
+
