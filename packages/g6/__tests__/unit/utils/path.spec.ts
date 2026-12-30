@@ -25,6 +25,19 @@ describe('path', () => {
     ]);
   });
 
+  it('parses compact commands and implicit line segments', () => {
+    expect(parsePath('M10,20 30-40L.5.25Z')).toEqual([['M', 10, 20], ['L', 30, -40], ['L', 0.5, 0.25], ['Z']]);
+    expect(pathToPoints('M1,2L3,4Z')).toEqual([
+      [1, 2, 0],
+      [3, 4, 0],
+      [1, 2, 0],
+    ]);
+  });
+
+  it('preserves relative commands, exponent signs and newline separators', () => {
+    expect(parsePath('m1e-2\n2E+2 3 4z')).toEqual([['m', 0.01, 200], ['l', 3, 4], ['z']]);
+  });
+
   it('pathToPoints', () => {
     expect(pathToPoints('M 0 0 L 0 0')).toEqual([
       [0, 0, 0],
