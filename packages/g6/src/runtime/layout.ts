@@ -9,14 +9,21 @@ import { getExtension } from '../registry/get';
 import type { GraphData, LayoutOptions, NodeData } from '../spec';
 import type { STDLayoutOptions } from '../spec/layout';
 import type { DrawData } from '../transforms/types';
-import type { ID, TreeData } from '../types';
+import type { ID, Point, TreeData } from '../types';
 import { getAnimationOptions } from '../utils/animation';
 import { isCollapsed } from '../utils/collapsibility';
 import { isToBeDestroyed } from '../utils/element';
 import { emit, GraphLifeCycleEvent } from '../utils/event';
 import { createTreeStructure } from '../utils/graphlib';
 import { idOf } from '../utils/id';
-import { isLegacyAntVLayout, isTreeLayout, layoutAdapter, legacyLayoutAdapter } from '../utils/layout';
+import {
+  isLegacyAntVLayout,
+  isPositionSpecified,
+  isTreeLayout,
+  layoutAdapter,
+  legacyLayoutAdapter,
+} from '../utils/layout';
+import { positionOf } from '../utils/position';
 import { print } from '../utils/print';
 import { dfs } from '../utils/traverse';
 import type { RuntimeContext } from './types';
@@ -203,8 +210,8 @@ export class LayoutController {
 
     createTreeStructure(model);
 
-    const layoutPreset: GraphData = { nodes: [], edges: [] };
     const layoutResult: GraphData = { nodes: [], edges: [] };
+    const trees: TreeData[] = [];
 
     const roots = model.getRoots(TREE_KEY) as unknown as TreeData[];
     roots.forEach((root) => {
@@ -218,13 +225,12 @@ export class LayoutController {
       );
 
       const result = layout(root, options);
-      const { x: rx, y: ry, z: rz = 0 } = result;
+      trees.push(result);
       // 将布局结果转化为 LayoutMapping 格式 / Convert the layout result to LayoutMapping format
       dfs(
         result,
         (node) => {
           const { id, x, y, z = 0 } = node;
-          layoutPreset.nodes!.push({ id, style: { x: rx, y: ry, z: rz } });
           layoutResult.nodes!.push({ id, style: { x, y, z } });
         },
         (node) => node.children,
@@ -236,15 +242,48 @@ export class LayoutController {
     applyTreeLayoutOffset(layoutResult, offset);
 
     if (animation) {
-      // 先将所有节点移动到根节点位置 / Move all nodes to the root node position first
-      applyTreeLayoutOffset(layoutPreset, offset);
-      this.updateElementPosition(layoutPreset, false);
+      // 已有位置的节点从当前位置开始移动，仅需为新节点设置起始位置
+      // Nodes that already have a position move from where they are, only new nodes need a starting position
+      this.updateElementPosition(this.inferTreeLayoutPreset(trees, offset), false);
 
       const animationResult = this.updateElementPosition(layoutResult, animation);
       await animationResult?.finished;
     }
 
     return layoutResult;
+  }
+
+  /**
+   * <zh/> 推断没有位置的节点的动画起始位置：最近的有位置的祖先节点的当前位置，若不存在则为根节点的布局位置
+   *
+   * <en/> Infer where nodes without a position start to animate from: the current position of the nearest ancestor that has one, otherwise the position of the root node in the layout
+   * @param trees - <zh/> 树布局结果 | <en/> Tree layout results
+   * @param offset - <zh/> 布局结果的偏移量 | <en/> Offset of the layout results
+   * @returns <zh/> 节点的起始位置 | <en/> Starting positions of the nodes
+   */
+  private inferTreeLayoutPreset(trees: TreeData[], [ox, oy]: [number, number]): GraphData {
+    const { model } = this.context;
+    const nodes: NodeData[] = [];
+
+    trees.forEach((tree) => {
+      const { x, y, z = 0 } = tree;
+      const origins = new Map<ID, Point>([[tree.id, [x + ox, y + oy, z]]]);
+
+      dfs(
+        tree,
+        ({ id, children }) => {
+          const datum = model.getNodeLikeDatum(id);
+          const positioned = isPositionSpecified(datum.style || {});
+          const origin = positioned ? positionOf(datum) : origins.get(id)!;
+          if (!positioned) nodes.push({ id, style: { x: origin[0], y: origin[1], z: origin[2] } });
+          children?.forEach((child) => origins.set(child.id, origin));
+        },
+        (node) => node.children,
+        'TB',
+      );
+    });
+
+    return { nodes };
   }
 
   private inferTreeLayoutOffset(data: GraphData) {
