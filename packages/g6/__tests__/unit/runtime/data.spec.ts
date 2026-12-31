@@ -329,6 +329,103 @@ describe('DataController', () => {
     });
   });
 
+  it('translateComboBy keeps unpositioned descendants unpositioned inside a collapsed combo', () => {
+    const controller = new DataController();
+
+    controller.addData({
+      nodes: [
+        { id: 'node-1', combo: 'combo-1' },
+        { id: 'node-2', combo: 'combo-1' },
+      ],
+      combos: [{ id: 'combo-1', style: { x: 300, y: 200, collapsed: true } }],
+    });
+
+    controller.translateComboBy('combo-1', [10, 20]);
+
+    expect(controller.getData()).toEqual({
+      nodes: [
+        { id: 'node-1', data: {}, combo: 'combo-1', style: { zIndex: 1 } },
+        { id: 'node-2', data: {}, combo: 'combo-1', style: { zIndex: 1 } },
+      ],
+      combos: [{ id: 'combo-1', data: {}, style: { x: 310, y: 220, z: 0, collapsed: true, zIndex: 0 } }],
+      edges: [],
+    });
+  });
+
+  it('translateComboTo keeps unpositioned descendants unpositioned inside a collapsed combo', () => {
+    const controller = new DataController();
+
+    controller.addData({
+      nodes: [
+        { id: 'node-1', combo: 'combo-1' },
+        { id: 'node-2', combo: 'combo-1' },
+      ],
+      combos: [{ id: 'combo-1', style: { x: 300, y: 200, collapsed: true } }],
+    });
+
+    controller.translateComboTo('combo-1', [350, 250]);
+
+    expect(controller.getData()).toEqual({
+      nodes: [
+        { id: 'node-1', data: {}, combo: 'combo-1', style: { zIndex: 1 } },
+        { id: 'node-2', data: {}, combo: 'combo-1', style: { zIndex: 1 } },
+      ],
+      combos: [{ id: 'combo-1', data: {}, style: { x: 350, y: 250, z: 0, collapsed: true, zIndex: 0 } }],
+      edges: [],
+    });
+  });
+
+  it('translateComboBy shifts positioned descendants inside a collapsed combo', () => {
+    const controller = new DataController();
+
+    controller.addData({
+      nodes: [
+        { id: 'node-1', combo: 'combo-1', style: { x: 100, y: 100 } },
+        { id: 'node-2', combo: 'combo-1', style: { x: 200, y: 200 } },
+      ],
+      combos: [{ id: 'combo-1', style: { x: 150, y: 150, collapsed: true } }],
+    });
+
+    controller.translateComboBy('combo-1', [10, 20]);
+
+    expect(controller.getData()).toEqual({
+      nodes: [
+        { id: 'node-1', data: {}, combo: 'combo-1', style: { x: 110, y: 120, z: 0, zIndex: 1 } },
+        { id: 'node-2', data: {}, combo: 'combo-1', style: { x: 210, y: 220, z: 0, zIndex: 1 } },
+      ],
+      combos: [{ id: 'combo-1', data: {}, style: { x: 160, y: 170, z: 0, collapsed: true, zIndex: 0 } }],
+      edges: [],
+    });
+  });
+
+  it('translateComboBy skips unpositioned leaves inside a nested collapsed combo', () => {
+    const controller = new DataController();
+
+    controller.addData({
+      nodes: [{ id: 'node-1', combo: 'combo-inner' }],
+      combos: [
+        { id: 'combo-outer', style: { x: 100, y: 100 } },
+        { id: 'combo-inner', combo: 'combo-outer', style: { x: 300, y: 200, collapsed: true } },
+      ],
+    });
+
+    controller.translateComboBy('combo-outer', [10, 20]);
+
+    expect(controller.getData()).toEqual({
+      nodes: [{ id: 'node-1', data: {}, combo: 'combo-inner', style: { zIndex: 2 } }],
+      combos: [
+        { id: 'combo-outer', data: {}, style: { x: 110, y: 120, z: 0, zIndex: 0 } },
+        {
+          id: 'combo-inner',
+          data: {},
+          combo: 'combo-outer',
+          style: { x: 310, y: 220, z: 0, collapsed: true, zIndex: 1 },
+        },
+      ],
+      edges: [],
+    });
+  });
+
   it('removeData', () => {
     const controller = new DataController();
 

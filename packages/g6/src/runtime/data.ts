@@ -25,7 +25,7 @@ import { cloneElementData, isElementDataEqual, mergeElementsData } from '../util
 import { arrayDiff } from '../utils/diff';
 import { toG6Data, toGraphlibData } from '../utils/graphlib';
 import { idOf, parentIdOf } from '../utils/id';
-import { positionOf } from '../utils/position';
+import { hasPosition, positionOf } from '../utils/position';
 import { format, print } from '../utils/print';
 import { dfs } from '../utils/traverse';
 import { add } from '../utils/vector';
@@ -818,6 +818,7 @@ export class DataController {
     if ([dx, dy, dz].some(isNaN) || [dx, dy, dz].every((o) => o === 0)) return;
     const combo = this.getComboData([id])[0];
     if (!combo) return;
+    const comboCollapsed = isCollapsed(combo);
     const seenNodeLikeIds = new Set<ID>();
     dfs<NodeLikeData>(
       combo,
@@ -825,6 +826,13 @@ export class DataController {
         const succeedID = idOf(succeed);
         if (seenNodeLikeIds.has(succeedID)) return;
         seenNodeLikeIds.add(succeedID);
+        if (
+          succeedID !== id &&
+          !hasPosition(succeed) &&
+          (comboCollapsed || this.getAncestorsData(succeedID, COMBO_KEY).some(isCollapsed))
+        ) {
+          return;
+        }
         const [x, y, z] = positionOf(succeed);
         const value = mergeElementsData(succeed, {
           style: { x: x + dx, y: y + dy, z: z + dz },
@@ -854,10 +862,19 @@ export class DataController {
     const dy = ty - comboY;
     const dz = tz - comboZ;
 
+    const comboCollapsed = isCollapsed(combo);
+
     dfs<NodeLikeData>(
       combo,
       (succeed) => {
         const succeedId = idOf(succeed);
+        if (
+          succeedId !== id &&
+          !hasPosition(succeed) &&
+          (comboCollapsed || this.getAncestorsData(succeedId, COMBO_KEY).some(isCollapsed))
+        ) {
+          return;
+        }
         const [x, y, z] = positionOf(succeed);
         const value = mergeElementsData(succeed, {
           style: { x: x + dx, y: y + dy, z: z + dz },
