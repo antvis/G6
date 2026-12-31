@@ -16,6 +16,47 @@ describe('tree', () => {
     expect(edges![depth - 1]).toEqual({ source: String(depth - 1), target: String(depth) });
   });
 
+  it('uses custom children for both the node hierarchy and the edges', () => {
+    const getChildren = jest.fn((node: TreeData) => node.items || []);
+    const { nodes, edges } = treeToGraphData(
+      { id: 'root', items: [{ id: 'a', items: [{ id: 'b' }] }] },
+      { getChildren },
+    );
+
+    expect(getChildren).toHaveBeenCalledTimes(3);
+    expect(nodes?.map(({ id, children }) => [id, children])).toEqual([
+      ['root', ['a']],
+      ['a', ['b']],
+      ['b', undefined],
+    ]);
+    expect(edges).toEqual([
+      { source: 'root', target: 'a' },
+      { source: 'a', target: 'b' },
+    ]);
+  });
+
+  it('omits filtered children from the parent even when all children are filtered out', () => {
+    const { nodes, edges } = treeToGraphData(
+      { id: 'root', children: [{ id: 'a' }, { id: 'b', children: [{ id: 'c' }] }] },
+      { getChildren: (node) => node.children?.filter((child) => child.id === 'b') || [] },
+    );
+
+    expect(nodes).toEqual([
+      { id: 'root', depth: 0, children: ['b'] },
+      { id: 'b', depth: 1, children: [] },
+    ]);
+    expect(edges).toEqual([{ source: 'root', target: 'b' }]);
+  });
+
+  it('keeps child IDs supplied by a custom node mapper', () => {
+    const { nodes } = treeToGraphData(
+      { id: 'root', children: [{ id: 'a' }] },
+      { getNodeData: (node) => ({ id: node.id, children: [] }) },
+    );
+
+    expect(nodes?.[0].children).toEqual([]);
+  });
+
   it('treeToGraphData', () => {
     expect(
       treeToGraphData({
