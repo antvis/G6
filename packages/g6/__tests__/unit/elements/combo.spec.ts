@@ -1,4 +1,6 @@
 import type { Graph } from '@/src';
+import { ComboEvent } from '@/src';
+import { hasPosition } from '@/src/utils/position';
 import { elementCombo } from '@@/demos';
 import { createDemoGraph, createGraph } from '@@/utils';
 
@@ -180,5 +182,65 @@ describe('combo with position', () => {
     await graph.draw();
 
     await expect(graph).toMatchSnapshot(__filename, 'combo-with-position');
+  });
+});
+
+describe('drag initially collapsed combo', () => {
+  it('keeps explicit combo position when dragging an initially collapsed combo with unpositioned children', async () => {
+    const graph = createGraph({
+      animation: false,
+      data: {
+        nodes: [
+          { id: 'node-1', combo: 'combo-1' },
+          { id: 'node-2', combo: 'combo-1' },
+        ],
+        combos: [{ id: 'combo-1', style: { x: 300, y: 200, collapsed: true } }],
+      },
+      behaviors: ['drag-element'],
+    });
+
+    await graph.render();
+    const [initX, initY] = graph.getElementPosition('combo-1');
+    expect([initX, initY]).toEqual([300, 200]);
+
+    graph.emit(ComboEvent.DRAG_START, { target: { id: 'combo-1' }, targetType: 'combo' });
+    graph.emit(ComboEvent.DRAG, { dx: 10, dy: 20 });
+    graph.emit(ComboEvent.DRAG_END, { target: { id: 'combo-1' }, targetType: 'combo' });
+
+    expect(graph.getElementPosition('combo-1')).toEqual([initX + 10, initY + 20, 0]);
+    expect(hasPosition(graph.getNodeData('node-1'))).toBe(false);
+    expect(hasPosition(graph.getNodeData('node-2'))).toBe(false);
+
+    graph.destroy();
+  });
+
+  it('keeps laid-out combo position when dragging an initially collapsed combo with unpositioned children', async () => {
+    const graph = createGraph({
+      animation: false,
+      data: {
+        nodes: [{ id: 'node-1', combo: 'combo-1' }, { id: 'node-2', combo: 'combo-1' }, { id: 'node-3' }],
+        combos: [{ id: 'combo-1', style: { collapsed: true } }],
+      },
+      layout: {
+        type: 'grid',
+      },
+      behaviors: ['drag-element'],
+    });
+
+    await graph.render();
+    const [initX, initY] = graph.getElementPosition('combo-1');
+    expect(initX !== 0 || initY !== 0).toBe(true);
+    expect(hasPosition(graph.getNodeData('node-1'))).toBe(false);
+    expect(hasPosition(graph.getNodeData('node-2'))).toBe(false);
+
+    graph.emit(ComboEvent.DRAG_START, { target: { id: 'combo-1' }, targetType: 'combo' });
+    graph.emit(ComboEvent.DRAG, { dx: 10, dy: 20 });
+    graph.emit(ComboEvent.DRAG_END, { target: { id: 'combo-1' }, targetType: 'combo' });
+
+    expect(graph.getElementPosition('combo-1')).toEqual([initX + 10, initY + 20, 0]);
+    expect(hasPosition(graph.getNodeData('node-1'))).toBe(false);
+    expect(hasPosition(graph.getNodeData('node-2'))).toBe(false);
+
+    graph.destroy();
   });
 });
