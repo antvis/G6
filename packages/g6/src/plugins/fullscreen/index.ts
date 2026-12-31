@@ -64,6 +64,8 @@ export class Fullscreen extends BasePlugin<FullscreenOptions> {
 
   private graphSize: [number, number] = [0, 0];
 
+  private active = false;
+
   constructor(context: RuntimeContext, options: FullscreenOptions) {
     super(context, Object.assign({}, Fullscreen.defaultOptions, options));
 
@@ -85,8 +87,8 @@ export class Fullscreen extends BasePlugin<FullscreenOptions> {
     this.shortcut.unbindAll();
 
     const { request = [], exit = [] } = this.options.trigger;
-    this.shortcut.bind(request, this.request);
-    this.shortcut.bind(exit, this.exit);
+    this.shortcut.bind(request, () => this.request());
+    this.shortcut.bind(exit, () => this.exit());
 
     const events = ['webkitfullscreenchange', 'mozfullscreenchange', 'fullscreenchange', 'MSFullscreenChange'];
     events.forEach((eventName) => {
@@ -115,8 +117,15 @@ export class Fullscreen extends BasePlugin<FullscreenOptions> {
     this.context.graph.render();
   }
 
+  private isFullscreen() {
+    const root = this.$el.getRootNode();
+    return (root instanceof ShadowRoot ? root : document).fullscreenElement === this.$el;
+  }
+
   private onFullscreenChange = () => {
-    const isFull = !!document.fullscreenElement;
+    const isFull = this.isFullscreen();
+    if (isFull === this.active) return;
+    this.active = isFull;
     if (this.options.autoFit) this.setGraphSize(isFull);
     if (isFull) {
       this.options.onEnter?.();
@@ -143,7 +152,7 @@ export class Fullscreen extends BasePlugin<FullscreenOptions> {
    * <en/> Exit full screen
    */
   public exit() {
-    if (!document.fullscreenElement) return;
+    if (!this.isFullscreen()) return;
     document.exitFullscreen();
   }
 
@@ -161,6 +170,8 @@ export class Fullscreen extends BasePlugin<FullscreenOptions> {
   }
 
   public destroy(): void {
+    this.unbindEvents();
+    this.shortcut.destroy();
     this.exit();
     this.style.remove();
     super.destroy();
