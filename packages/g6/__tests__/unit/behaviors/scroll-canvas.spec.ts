@@ -2,7 +2,7 @@ import type { Graph } from '@/src';
 import { CommonEvent } from '@/src';
 import { ScrollCanvasOptions } from '@/src/behaviors';
 import { behaviorScrollCanvas } from '@@/demos';
-import { createDemoGraph } from '@@/utils';
+import { createDemoGraph, createGraph } from '@@/utils';
 
 describe('behavior scroll canvas', () => {
   let graph: Graph;
@@ -124,5 +124,49 @@ describe('behavior scroll canvas', () => {
 
   it('destroy', () => {
     graph.destroy();
+  });
+});
+
+describe('scroll canvas wheel range', () => {
+  let graph: Graph;
+
+  beforeEach(async () => {
+    graph = createGraph({ behaviors: [{ type: 'scroll-canvas', key: 'scroll', range: [0, 0, 1, 0] }] });
+    await graph.render();
+  });
+
+  afterEach(() => graph.destroy());
+
+  function wheel(deltaY: number, deltaX = 0) {
+    const dom = graph.getCanvas().getContextService().getDomElement();
+    dom?.dispatchEvent(new WheelEvent(CommonEvent.WHEEL, { deltaX, deltaY }));
+  }
+
+  it.each([0.5, 1, 2])('reaches both edges with uneven steps at zoom %s', async (zoom) => {
+    const [width, height] = graph.getSize();
+    const center: [number, number] = [width / 2, height / 2];
+    await graph.zoomTo(zoom, false, center);
+
+    wheel(17);
+    expect(graph.getCanvasByViewport(center)[1]).toBeCloseTo(center[1] + 17 / zoom);
+    wheel(-100);
+    expect(graph.getCanvasByViewport(center)[1]).toBeCloseTo(center[1]);
+    wheel(height * zoom + 17);
+    expect(graph.getCanvasByViewport(center)[1]).toBeCloseTo(center[1] + height);
+  });
+
+  it('clamps only the overflowing axis after applying sensitivity', () => {
+    graph.updateBehavior({ key: 'scroll', sensitivity: 1.8, range: [0.5, 2, 0.5, 2] });
+    wheel(120, 10);
+    wheel(120, 10);
+    expect(graph.getPosition()).toBeCloseTo([-36, -graph.getSize()[1] / 2]);
+  });
+
+  it('allows a gradual return from outside the range without snapping either axis', async () => {
+    await graph.translateBy([20, 10], false);
+    wheel(-10);
+    expect(graph.getPosition()).toBeCloseTo([20, 10]);
+    wheel(4);
+    expect(graph.getPosition()).toBeCloseTo([20, 6]);
   });
 });

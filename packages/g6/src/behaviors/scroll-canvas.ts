@@ -1,13 +1,18 @@
-import { isFunction, isObject } from '@antv/util';
+import { clamp, isFunction, isObject } from '@antv/util';
 import { CommonEvent } from '../constants';
 import type { RuntimeContext } from '../runtime/types';
 import type { IKeyboardEvent, Point } from '../types';
-import { getExpandedBBox, getPointBBox, isPointInBBox } from '../utils/bbox';
+import { getExpandedBBox, getPointBBox } from '../utils/bbox';
 import { parsePadding } from '../utils/padding';
 import { Shortcut, ShortcutKey } from '../utils/shortcut';
-import { multiply, subtract } from '../utils/vector';
+import { multiply } from '../utils/vector';
 import type { BaseBehaviorOptions } from './base-behavior';
 import { BaseBehavior } from './base-behavior';
+
+function clampScrollDelta(delta: number, center: number, min: number, max: number, zoom: number) {
+  // translateBy takes screen pixels. Include zero so a viewport already outside the range can return gradually.
+  return clamp(delta, Math.min(0, (center - max) * zoom), Math.max(0, (center - min) * zoom));
+}
 
 /**
  * <zh/> 滚动画布交互配置项
@@ -167,23 +172,11 @@ export class ScrollCanvas extends BaseBehavior<ScrollCanvasOptions> {
     const [canvasWidth, canvasHeight] = canvas.getSize();
     const [top, right, bottom, left] = parsePadding(this.options.range);
     const range = [canvasHeight * top, canvasWidth * right, canvasHeight * bottom, canvasWidth * left];
-    const scrollableArea = getExpandedBBox(getPointBBox(viewport!.getCanvasCenter()), range);
+    const { min, max } = getExpandedBBox(getPointBBox(viewport!.getCanvasCenter()), range);
+    const [x, y] = viewport!.getViewportCenter();
+    const zoom = viewport!.getZoom();
 
-    const nextViewportCenter = subtract(viewport!.getViewportCenter(), [dx, dy, 0]);
-    if (!isPointInBBox(nextViewportCenter, scrollableArea)) {
-      const {
-        min: [minX, minY],
-        max: [maxX, maxY],
-      } = scrollableArea;
-
-      if ((nextViewportCenter[0] < minX && dx > 0) || (nextViewportCenter[0] > maxX && dx < 0)) {
-        dx = 0;
-      }
-      if ((nextViewportCenter[1] < minY && dy > 0) || (nextViewportCenter[1] > maxY && dy < 0)) {
-        dy = 0;
-      }
-    }
-    return [dx, dy] as Point;
+    return [clampScrollDelta(dx, x, min[0], max[0], zoom), clampScrollDelta(dy, y, min[1], max[1], zoom)] as Point;
   }
 
   private async scroll(value: Point, event: WheelEvent | IKeyboardEvent) {
