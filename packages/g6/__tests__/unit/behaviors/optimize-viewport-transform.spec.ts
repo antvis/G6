@@ -1,8 +1,45 @@
 import type { ElementType, Graph } from '@/src';
-import { GraphEvent } from '@/src';
+import { GraphEvent, setVisibility } from '@/src';
 import { behaviorOptimizeViewportTransform } from '@@/demos';
-import { createDemoGraph } from '@@/utils';
+import { createDemoGraph, createGraph } from '@@/utils';
 import type { DisplayObject } from '@antv/g';
+
+it('keeps a previously hidden label hidden after a viewport transform', async () => {
+  const graph = createGraph({
+    data: { nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] },
+    node: { style: { labelText: (datum) => datum.id } },
+    behaviors: [{ type: 'optimize-viewport-transform', shapes: { node: ['key'] } }],
+  });
+  await graph.render();
+  await graph.hideElement('c', false);
+  // @ts-expect-error access private property
+  const getLabel = (id: string) => graph.context.element!.getElement(id)!.getShape('label');
+  const first = getLabel('a');
+  const second = getLabel('b');
+  setVisibility(first, 'hidden');
+
+  jest.useFakeTimers();
+  try {
+    const transform = () => {
+      graph.emit(GraphEvent.BEFORE_TRANSFORM);
+      expect(second.style.visibility).toBe('hidden');
+      graph.emit(GraphEvent.AFTER_TRANSFORM);
+      jest.advanceTimersByTime(200);
+    };
+
+    transform();
+    expect(second.style.visibility).toBe('visible');
+    expect(first.style.visibility).toBe('hidden');
+    expect(getLabel('c').style.visibility).toBe('hidden');
+
+    setVisibility(first, 'visible');
+    transform();
+    expect(first.style.visibility).toBe('visible');
+  } finally {
+    jest.useRealTimers();
+    graph.destroy();
+  }
+});
 
 describe('behavior optimize canvas', () => {
   let graph: Graph;
