@@ -1,4 +1,4 @@
-import type { ElementDatum, ElementType } from '../types';
+import type { ElementDatum, ElementType, ID } from '../types';
 import { idOf } from '../utils/id';
 import type { DrawData, ProcedureData } from './types';
 
@@ -21,13 +21,15 @@ export function reassignTo(
 ) {
   const id = idOf(datum);
   const typeName = `${elementType}s` as keyof ProcedureData;
-  const exitsDatum: any = overwrite
+  const { add, update, remove } = input;
+  const target: Map<ID, ElementDatum> = input[type][typeName];
+  const value = overwrite
     ? datum
-    : input.add[typeName].get(id) || input.update[typeName].get(id) || input.remove[typeName].get(id) || datum;
-  Object.entries(input).forEach(([_type, value]) => {
-    if (type === _type) value[typeName].set(id, exitsDatum);
-    else value[typeName].delete(id);
-  });
+    : (add[typeName].get(id) ?? update[typeName].get(id) ?? remove[typeName].get(id) ?? datum);
+  target.set(id, value);
+  if (type !== 'add') add[typeName].delete(id);
+  if (type !== 'update') update[typeName].delete(id);
+  if (type !== 'remove') remove[typeName].delete(id);
 }
 
 /**
