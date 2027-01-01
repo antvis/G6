@@ -1,7 +1,7 @@
 import { Graph } from '@/src';
 import { controllerViewport } from '@@/demos/controller-viewport';
 import { viewportFit } from '@@/demos/viewport-fit';
-import { createDemoGraph } from '@@/utils';
+import { createDemoGraph, createGraph } from '@@/utils';
 import { AABB } from '@antv/g';
 
 describe('ViewportController', () => {
@@ -289,5 +289,37 @@ describe('Fit View with no data in graph', () => {
     graph.fitView();
     // @ts-expect-error context is private.
     expect(graph.context.viewport?.getZoom()).toBe(zoomBeforeFitView);
+  });
+});
+
+describe('Viewport Fit when overflow', () => {
+  const fit = async (width: number, height: number) => {
+    const graph = createGraph({
+      data: {
+        nodes: [
+          { id: '1', style: { x: 0, y: 0 } },
+          { id: '2', style: { x: width, y: height } },
+        ],
+      },
+      node: { style: { size: 20 } },
+    });
+    await graph.render();
+    await graph.fitView({ when: 'overflow' });
+    const zoom = graph.getZoom();
+    graph.destroy();
+    return zoom;
+  };
+
+  it('fits a graph which is only too wide or only too tall', async () => {
+    expect(await fit(980, 180)).toBeCloseTo(0.5);
+    expect(await fit(180, 980)).toBeCloseTo(0.5);
+  });
+
+  it('fits a graph which is too wide and too tall', async () => {
+    expect(await fit(980, 980)).toBeCloseTo(0.5);
+  });
+
+  it('keeps the zoom when the graph is inside the viewport', async () => {
+    expect(await fit(180, 180)).toBe(1);
   });
 });
