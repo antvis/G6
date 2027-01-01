@@ -1,8 +1,9 @@
 import { COMBO_KEY } from '../constants';
 import type { DrawContext } from '../runtime/element';
 import type { ComboData } from '../spec';
+import type { ID } from '../types';
 import { isCollapsed } from '../utils/collapsibility';
-import { getSubgraphRelatedEdges } from '../utils/edge';
+import { getSubgraphEdges, getSubgraphRelatedEdges } from '../utils/edge';
 import { idOf } from '../utils/id';
 import { BaseTransform } from './base-transform';
 import type { DrawData } from './types';
@@ -19,12 +20,18 @@ export class CollapseExpandCombo extends BaseTransform {
     if (!this.context.model.model.hasTreeStructure(COMBO_KEY)) return input;
 
     const { model } = this.context;
-    const { add, update } = input;
+    const { add, update, remove } = input;
+    if (!add.combos.size && !update.combos.size) return input;
+
     // combo 添加和更新的顺序为先子后父，因此采用倒序遍历
     // The order of adding and updating combos is first child and then parent, so reverse traversal is used
-    const combos = [...input.update.combos.entries(), ...input.add.combos.entries()];
+    const combos = [...update.combos, ...add.combos];
+    const visited = new Set<ID>();
     while (combos.length) {
       const [id, combo] = combos.pop()!;
+      // 子组合也可能在初始任务列表中 / A combo queued by its parent may also be in the initial draw tasks.
+      if (visited.has(id) || remove.combos.has(id)) continue;
+      visited.add(id);
 
       if (isCollapsed(combo)) {
         const descendants = model.getDescendantsData(id);
@@ -33,14 +40,7 @@ export class CollapseExpandCombo extends BaseTransform {
 
         // 移除所有后代元素 / Remove all descendant elements
         descendants.forEach((descendant) => {
-          const descendantId = idOf(descendant);
-          // 不再处理当前 combo 的后代 combo
-          // No longer process the descendant combo of the current combo
-          const comboIndex = combos.findIndex(([id]) => id === descendantId);
-          if (comboIndex !== -1) combos.splice(comboIndex, 1);
-
-          const elementType = model.getElementType(descendantId);
-          reassignTo(input, 'remove', elementType, descendant);
+          reassignTo(input, 'remove', model.getElementType(idOf(descendant)), descendant);
         });
 
         // 如果是内部边/节点 销毁
@@ -57,21 +57,16 @@ export class CollapseExpandCombo extends BaseTransform {
         });
       } else {
         const children = model.getChildrenData(id);
-        const childrenIds = children.map(idOf);
-        const { edges } = getSubgraphRelatedEdges(childrenIds, (id) => model.getRelatedEdgesData(id));
+        const edges = getSubgraphEdges(children.map(idOf), (id) => model.getRelatedEdgesData(id));
 
-        [...children, ...edges].forEach((descendant) => {
-          const id = idOf(descendant);
-          const elementType = model.getElementType(id);
-
-          const element = this.context.element?.getElement(id);
-          // 如果节点不存在，则添加到新增列表，如果存在，添加到更新列表
-          // If the node does not exist, add it to the new list, if it exists, add it to the update list
-          if (element) reassignTo(input, 'update', elementType, descendant);
-          else reassignTo(input, 'add', elementType, descendant);
-
-          // 继续展开子节点 / Continue to expand child nodes
-          if (elementType === 'combo') combos.push([id, descendant as ComboData]);
+        children.forEach((child) => {
+          const id = idOf(child);
+          const type = model.getElementType(id);
+          reassignTo(input, this.context.element?.getElement(id) ? 'update' : 'add', type, child);
+          if (type === 'combo') combos.push([id, child as ComboData]);
+        });
+        edges.forEach((edge) => {
+          reassignTo(input, this.context.element?.getElement(idOf(edge)) ? 'update' : 'add', 'edge', edge);
         });
       }
     }

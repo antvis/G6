@@ -688,6 +688,20 @@ export function getPolylineLoopControlPoints(node: Node, sourcePoint: Point, tar
 }
 
 /**
+ * <zh/> 按首次遇到的顺序收集子图的邻边
+ *
+ * <en/> Collect incident edges in first-seen order.
+ * @param ids - <zh/> 节点 ID 数组 | <en/> Node IDs
+ * @param getRelatedEdges - <zh/> 获取节点邻边 | <en/> Get incident edges
+ * @returns <zh/> 不重复的邻边 | <en/> Unique incident edges
+ */
+export function getSubgraphEdges(ids: ID[], getRelatedEdges: (id: ID) => EdgeData[]) {
+  const edges = new Set<EdgeData>();
+  ids.forEach((id) => getRelatedEdges(id).forEach((edge) => edges.add(edge)));
+  return edges;
+}
+
+/**
  * <zh/> 获取子图内的所有边，并按照内部边和外部边分组
  *
  * <en/> Get all the edges in the subgraph and group them into internal and external edges
@@ -696,20 +710,17 @@ export function getPolylineLoopControlPoints(node: Node, sourcePoint: Point, tar
  * @returns <zh/> 子图边 | <en/> Subgraph edges
  */
 export function getSubgraphRelatedEdges(ids: ID[], getRelatedEdges: (id: ID) => EdgeData[]) {
-  const edges = new Set<EdgeData>();
-  const internal = new Set<EdgeData>();
-  const external = new Set<EdgeData>();
+  const edges = getSubgraphEdges(ids, getRelatedEdges);
+  const members = new Set(ids);
+  const internal: EdgeData[] = [];
+  const external: EdgeData[] = [];
 
-  ids.forEach((id) => {
-    const relatedEdges = getRelatedEdges(id);
-    relatedEdges.forEach((edge) => {
-      edges.add(edge);
-      if (ids.includes(edge.source) && ids.includes(edge.target)) internal.add(edge);
-      else external.add(edge);
-    });
+  edges.forEach((edge) => {
+    if (members.has(edge.source) && members.has(edge.target)) internal.push(edge);
+    else external.push(edge);
   });
 
-  return { edges: Array.from(edges), internal: Array.from(internal), external: Array.from(external) };
+  return { edges: Array.from(edges), internal, external };
 }
 
 /**

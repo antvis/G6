@@ -265,6 +265,23 @@ describe('edge', () => {
     ]);
   });
 
+  it('groups each incident edge once in first-seen order, including loops and parallel edges', () => {
+    const loop = { source: 'a', target: 'a' };
+    const first = { source: 'b', target: 'a' };
+    const parallel = { ...first };
+    const incoming = { source: 'outside', target: 'b' };
+    const outgoing = { source: 'a', target: 'outside' };
+    const related = (id: ID) => (id === 'a' ? [loop, first, outgoing, parallel] : [incoming, parallel, first]);
+
+    const { edges, internal, external } = getSubgraphRelatedEdges(['a', 'b'], related);
+
+    expect(edges).toEqual([loop, first, outgoing, parallel, incoming]);
+    expect(internal).toEqual([loop, first, parallel]);
+    expect(internal[1]).toBe(first);
+    expect(internal[2]).toBe(parallel);
+    expect(external).toEqual([outgoing, incoming]);
+  });
+
   it('getSubgraphRelatedEdges', () => {
     /**
      *    1 - 2
