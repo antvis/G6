@@ -122,6 +122,7 @@ export class BrushSelect extends BaseBehavior<BrushSelectOptions> {
   private startPoint?: Point;
   private endPoint?: Point;
   private rectShape?: Rect;
+  private previewStates?: Map<ID, State[]>;
   private shortcut?: Shortcut;
 
   constructor(context: RuntimeContext, options: BrushSelectOptions) {
@@ -176,7 +177,10 @@ export class BrushSelect extends BaseBehavior<BrushSelectOptions> {
       height: Math.abs(this.endPoint[1] - this.startPoint[1]),
     });
 
-    if (immediately && mode === 'default') this.updateElementsStates(getBoundingPoints(this.startPoint, this.endPoint));
+    if (immediately && mode === 'default') {
+      this.previewStates ||= new Map();
+      this.updateElementsStates(getBoundingPoints(this.startPoint, this.endPoint));
+    }
   }
 
   /**
@@ -268,6 +272,9 @@ export class BrushSelect extends BaseBehavior<BrushSelectOptions> {
       case 'default':
       default:
         selectedIds.forEach((id) => {
+          if (this.previewStates && !this.previewStates.has(id)) {
+            this.previewStates.set(id, graph.getElementState(id));
+          }
           states[id] = [state];
         });
         break;
@@ -275,7 +282,18 @@ export class BrushSelect extends BaseBehavior<BrushSelectOptions> {
 
     if (isFunction(onSelect)) onSelect(states);
 
-    graph.setElementState(states, this.options.animation);
+    // Keep restorations out of the selection reported to onSelect.
+    const updates = this.previewStates ? { ...states } : states;
+    if (this.previewStates) {
+      const { model } = this.context;
+      for (const [id, previous] of this.previewStates) {
+        if (Object.prototype.hasOwnProperty.call(states, id)) continue;
+        this.previewStates.delete(id);
+        if (model.hasNode(id) || model.hasEdge(id) || model.hasCombo(id)) updates[id] = previous;
+      }
+    }
+
+    graph.setElementState(updates, this.options.animation);
   }
 
   /**
@@ -320,6 +338,7 @@ export class BrushSelect extends BaseBehavior<BrushSelectOptions> {
   private clearBrush() {
     this.rectShape?.remove();
     this.rectShape = undefined;
+    this.previewStates = undefined;
     this.startPoint = undefined;
     this.endPoint = undefined;
   }
