@@ -1,3 +1,5 @@
+import type { WatermarkOptions } from '@/src';
+import { getTextWatermark } from '@/src/plugins/watermark/util';
 import { pluginWatermark, pluginWatermarkImage } from '@@/demos';
 import { createDemoGraph } from '@@/utils';
 
@@ -13,6 +15,20 @@ describe('plugin watermark', () => {
 
     await graph.destroy();
     expect(container.querySelector('.g6-watermark')).toBeFalsy();
+  });
+
+  it('watermark text font', async () => {
+    const getContext = jest.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    const getFont = async (style: Partial<WatermarkOptions>) => {
+      await getTextWatermark(200, 100, 'text', { textFontSize: 20, ...style });
+      return (getContext.mock.results.at(-1)!.value as CanvasRenderingContext2D).font;
+    };
+
+    expect(await getFont({ textFontFamily: 'Arial', textFontWeight: 'bold' })).toBe('bold 20px Arial');
+    expect(await getFont({ textFontFamily: 'Arial', textFontVariant: 'small-caps', textFontWeight: '700' })).toBe(
+      'small-caps 700 20px Arial',
+    );
+    expect(await getFont({})).toBe('20px serif');
   });
 
   it('watermark image', async () => {
