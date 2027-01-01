@@ -391,8 +391,19 @@ export class Timebar extends BasePlugin<TimebarOptions> {
       });
     });
 
-    graph.hideElement(hideElementId, false);
-    graph.showElement(showElementId, false);
+    // An edge is only visible when both of its ends are visible, same as in `filterElements`.
+    const hiddenIds = new Set(hideElementId);
+    graph.getEdgeData().forEach((edge) => {
+      const id = idOf(edge);
+      if (hiddenIds.has(edge.source) || hiddenIds.has(edge.target)) hiddenIds.add(id);
+      else if (!elementTypes.includes('edge') && edge.style?.visibility === 'hidden') showElementId.push(id);
+    });
+
+    graph.hideElement([...hiddenIds], false);
+    graph.showElement(
+      showElementId.filter((id) => !hiddenIds.has(id)),
+      false,
+    );
   }
 
   /**
