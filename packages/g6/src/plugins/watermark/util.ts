@@ -48,7 +48,10 @@ export async function getTextWatermark(width: number, height: number, text: stri
   ctx.textBaseline = textBaseline;
   ctx.translate(width / 2, height / 2);
 
-  ctx.font = `${textFontSize}px ${textFontFamily} ${textFontVariant} ${textFontWeight}`;
+  // The font shorthand needs the variant and weight before the size, and always needs a family.
+  ctx.font = [textFontVariant, textFontWeight, `${textFontSize}px`, textFontFamily || 'serif']
+    .filter(Boolean)
+    .join(' ');
 
   rotate && ctx.rotate(rotate);
   opacity && (ctx.globalAlpha = opacity);
