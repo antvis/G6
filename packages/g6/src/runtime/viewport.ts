@@ -224,7 +224,7 @@ export class ViewportController {
     const isOverflow =
       (direction === 'x' && contentWidth >= innerWidth) ||
       (direction === 'y' && contentHeight >= innerHeight) ||
-      (direction === 'both' && contentWidth >= innerWidth && contentHeight >= innerHeight);
+      (direction === 'both' && (contentWidth >= innerWidth || contentHeight >= innerHeight));
 
     if (when === 'overflow' && !isOverflow) return await this.fitCenter({ animation });
 
