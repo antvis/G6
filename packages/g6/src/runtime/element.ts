@@ -759,13 +759,14 @@ export class ElementController {
 
     // 重新计算数据 / Recalculate data
     const data = this.computeChangesAndDrawData({ stage: 'expand', animation });
-    this.createElements(data!.drawData.add, { animation: false, stage: 'expand', target: id });
-    // 重置动画 / Reset animation
-    this.context.animation!.clear();
-    this.computeStyle('expand');
     if (!data) return;
+
+    this.computeStyle('expand');
     const { drawData } = data;
     const { update, add } = drawData;
+    this.createElements(add, { animation: false, stage: 'expand', target: id });
+    // 重置动画 / Reset animation
+    this.context.animation!.clear();
 
     const context = { animation, stage: 'expand', data: drawData } as const;
 
