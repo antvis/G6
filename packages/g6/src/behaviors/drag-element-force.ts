@@ -34,6 +34,8 @@ export interface DragElementForceOptions extends Omit<DragElementOptions, 'anima
  * <en/> This behavior can only be used with d3-force layout. The layout will be recalculated in real time during dragging.
  */
 export class DragElementForce extends DragElement {
+  private restoreEdges?: () => void;
+
   private get forceLayoutInstance() {
     return this.context.layout!.getLayoutInstance().find((layout) => ['d3-force', 'd3-force-3d'].includes(layout?.id));
   }
@@ -77,11 +79,13 @@ export class DragElementForce extends DragElement {
    * @internal
    */
   protected onDragStart(event: IElementDragEvent) {
+    this.finishDrag(false);
     this.enable = this.validate(event);
     if (!this.enable) return;
 
     this.target = this.getSelectedNodeIDs([event.target.id]);
-    this.hideEdge();
+    const ids = this.getEdgeIdsToHide();
+    if (ids.length) this.restoreEdges = this.context.element!.hideEdgesTemporarily(ids);
     this.context.graph.frontElement(this.target);
 
     const layout = this.forceLayoutInstance;
@@ -106,17 +110,26 @@ export class DragElementForce extends DragElement {
   }
 
   /**
-   * Triggered when the drag ends
+   * Release the simulation on both completion and cancellation.
+   * @param commit - Whether the drag finished normally
    * @internal
    */
-  protected onDragEnd() {
+  protected finishDrag(commit: boolean) {
+    if (!this.enable) return;
+    const target = this.target;
+    this.enable = false;
+    this.target = [];
+
     const layout = this.forceLayoutInstance;
-    if (layout) getLayoutProperty(layout, 'simulation').alphaTarget(0);
+    if (layout) {
+      getLayoutProperty(layout, 'simulation').alphaTarget(0);
+      if (!this.options.fixed) {
+        target.forEach((id) => invokeLayoutMethod(layout, 'setFixedPosition', id, [null, null, null]));
+      }
+    }
 
-    if (this.options.fixed) return;
-
-    this.context.graph.getNodeData(this.target).forEach((element) => {
-      if (layout) invokeLayoutMethod(layout, 'setFixedPosition', idOf(element), [null, null, null]);
-    });
+    this.restoreEdges?.();
+    this.restoreEdges = undefined;
+    if (commit) this.options.onFinish?.(target);
   }
 }

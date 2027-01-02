@@ -305,10 +305,10 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
 
   // A drag may end on the canvas or another element type.
   private onAnyDragEnd = () => {
-    if (this.isDragging) this.onDragEnd();
+    if (this.enable) this.onDragEnd();
   };
 
-  private finishDrag(commit: boolean) {
+  protected finishDrag(commit: boolean) {
     if (!this.isDragging) return;
     const target = this.target;
     this.enable = false;
@@ -468,16 +468,16 @@ export class DragElement extends BaseBehavior<DragElementOptions> {
    * @internal
    */
   protected hideEdge() {
+    this.hiddenEdges = this.getEdgeIdsToHide();
+    if (this.hiddenEdges.length) this.context.graph.hideElement(this.hiddenEdges);
+  }
+
+  protected getEdgeIdsToHide(): ID[] {
     const { hideEdge, shadow } = this.options;
-    if (hideEdge === 'none' || shadow) return;
+    if (hideEdge === 'none' || shadow) return [];
     const { graph } = this.context;
-    if (hideEdge === 'all') this.hiddenEdges = graph.getEdgeData().map(idOf);
-    else {
-      this.hiddenEdges = Array.from(
-        new Set(this.target.map((id) => graph.getRelatedEdgesData(id, hideEdge).map(idOf)).flat()),
-      );
-    }
-    graph.hideElement(this.hiddenEdges);
+    if (hideEdge === 'all') return graph.getEdgeData().map(idOf);
+    return Array.from(new Set(this.target.flatMap((id) => graph.getRelatedEdgesData(id, hideEdge).map(idOf))));
   }
 
   private unbindEvents() {
