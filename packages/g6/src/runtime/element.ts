@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-returns */
 /* eslint-disable jsdoc/require-param */
-import type { BaseStyleProps } from '@antv/g';
+import type { BaseStyleProps, DisplayObject } from '@antv/g';
 import { Group } from '@antv/g';
 import { groupBy } from '@antv/util';
 import { AnimationType, COMBO_KEY, ChangeType, GraphEvent } from '../constants';
@@ -532,6 +532,11 @@ export class ElementController {
       this.createElement(elementType, datum, { animation: false, silence: true });
     }
 
+    // A layout tick can reapply an explicit 'visible' while an interaction is hiding the edge.
+    if (stage !== 'visibility' && style.visibility === 'visible' && this.temporarilyHidden.has(element)) {
+      delete style.visibility;
+    }
+
     const exactStage = stage !== 'visibility' ? stage : style.visibility === 'hidden' ? 'hide' : 'show';
 
     // 避免立即将 visibility 设置为 hidden，导致元素不可见，而是在 after 阶段再设置
@@ -586,6 +591,47 @@ export class ElementController {
   }
 
   private visibilityCache = new WeakMap<Element, BaseStyleProps['visibility']>();
+
+  private temporarilyHidden = new WeakSet<Element>();
+
+  /** Hide rendered edges without changing graph data or revealing hidden labels on restore. */
+  public hideEdgesTemporarily(ids: ID[]) {
+    const { model } = this.context;
+    const hidden = new Map<
+      Element,
+      { style: EdgeData['style']; shapes: Map<DisplayObject, BaseStyleProps['visibility']> }
+    >();
+    for (const id of ids) {
+      const edge = this.getElement(id);
+      if (!edge?.isVisible()) continue;
+
+      const shapes = new Map<DisplayObject, BaseStyleProps['visibility']>();
+      edge.forEach((node) => {
+        const shape = node as DisplayObject;
+        if (!shape.isVisible()) return;
+        shapes.set(shape, shape.style.visibility);
+        shape.style.visibility = 'hidden';
+      });
+      this.temporarilyHidden.add(edge);
+      hidden.set(edge, { style: model.getEdgeDatum(id).style, shapes });
+    }
+
+    return () => {
+      hidden.forEach(({ style, shapes }, edge) => {
+        this.temporarilyHidden.delete(edge);
+        if (edge.destroyed || !model.hasEdge(edge.id)) return;
+        const current = model.getEdgeDatum(edge.id).style;
+        if (current?.visibility === 'hidden') return;
+        shapes.forEach((visibility, shape) => {
+          if (shape.destroyed || shape.isVisible()) return;
+          if (visibility == null) shape.removeAttribute('visibility');
+          else shape.style.visibility = visibility;
+        });
+        // Reapply changes to labels or other child shapes made while the edge was hidden.
+        if (current !== style) edge.update({});
+      });
+    };
+  }
 
   /**
    * <zh/> 标记销毁元素
